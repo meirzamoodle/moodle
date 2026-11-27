@@ -20,7 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Config from 'core/config';
+import Fetch from 'core/fetch';
 import ModalEvents from 'core/modal_events';
 import ModalSaveCancel from 'core/modal_save_cancel';
 import Pending from 'core/pending';
@@ -87,27 +87,18 @@ export const init = (courseid, selectedusers) => {
             count.textContent = await getString('loading', 'admin');
         }
 
-        const request = fetch(`${Config.wwwroot}/grade/report/history/users_ajax.php`, {
-            method: 'POST',
-            body: new URLSearchParams({
-                id: courseid,
-                search: root.querySelector(SELECTORS.search).search.value,
-                page,
-                sesskey: Config.sesskey,
-            }),
-        }).then((response) => response.json()).then((result) => {
-            if (!result.success) {
-                throw new Error(result.error);
-            }
-            return result.response;
-        });
+        const request = Fetch.performGet('gradereport_history', 'users', {params: {
+            course: String(courseid),
+            search: root.querySelector(SELECTORS.search).search.value,
+            page: String(page),
+        }}).then((response) => response.json());
         // The icon is only removed when its promise resolves, so remove it on failure too.
         addIconToContainerRemoveOnCompletion(list.parentElement, request.catch(() => null));
 
         try {
             const {users, totalusers} = await request;
             users.forEach((user) => {
-                user.checked = buffer.has(String(user.userid));
+                user.checked = buffer.has(String(user.id));
             });
             const {html, js} = await Templates.renderForPromise('gradereport_history/userselector_users', {users});
             if (append) {

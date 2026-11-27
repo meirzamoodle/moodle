@@ -3,6 +3,7 @@ notes:
   gradereport_history:
     - type: removed
       message: >-
-        The `moodle-gradereport_history-userselector` YUI module has been
-        removed. The user selector is now the `gradereport_history/userselector`
-        AMD module.
+        The `moodle-gradereport_history-userselector` YUI module and
+        `grade/report/history/users_ajax.php` have been removed. The user
+        selector is now the `gradereport_history/userselector` AMD module, which
+        reads users from the new `/api/rest/v2/gradereport_history/users` route.

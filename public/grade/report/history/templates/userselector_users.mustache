@@ -27,10 +27,10 @@
     {
         "users": [
             {
-                "userid": 3,
+                "id": 3,
                 "fullname": "Student 1",
-                "picture": "<img src=\"https://example.com/theme/image.php/boost/core/1/u/f2\" class=\"userpicture\" width=\"35\" height=\"35\" alt=\"\">",
-                "extrafields": "student1@example.com",
+                "profileimageurl": "https://example.com/pluginfile.php/5/user/icon/boost/f2",
+                "identity": "student1@example.com",
                 "checked": true
             }
         ]
@@ -38,15 +38,15 @@
 }}
 {{#users}}
 <li class="d-flex align-items-center border-bottom p-2">
-    <input type="checkbox" class="form-check-input me-2 mt-0" id="usp-{{uniqid}}-{{userid}}"
-        data-userid="{{userid}}" data-fullname="{{fullname}}" {{#checked}}checked{{/checked}}
-        {{#extrafields}}aria-describedby="usp-{{uniqid}}-{{userid}}-identity"{{/extrafields}}>
-    <label for="usp-{{uniqid}}-{{userid}}" class="d-flex align-items-center mb-0">
-        <span class="me-2">{{{picture}}}</span>
+    <input type="checkbox" class="form-check-input me-2 mt-0" id="usp-{{uniqid}}-{{id}}"
+        data-userid="{{id}}" data-fullname="{{fullname}}" {{#checked}}checked{{/checked}}
+        {{#identity}}aria-describedby="usp-{{uniqid}}-{{id}}-identity"{{/identity}}>
+    <label for="usp-{{uniqid}}-{{id}}" class="d-flex align-items-center mb-0">
+        <img src="{{profileimageurl}}" class="userpicture me-2" width="35" height="35" alt="">
         {{fullname}}
     </label>
-    {{#extrafields}}
-        <span class="small text-muted ms-2" id="usp-{{uniqid}}-{{userid}}-identity">{{extrafields}}</span>
-    {{/extrafields}}
+    {{#identity}}
+        <span class="small text-muted ms-2" id="usp-{{uniqid}}-{{id}}-identity">{{identity}}</span>
+    {{/identity}}
 </li>
 {{/users}}
