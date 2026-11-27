@@ -71,6 +71,9 @@ class filter_form extends \moodleform {
         $mform->addElement('hidden', 'id', $course->id);
         $mform->setType('id', PARAM_INT);
 
+        $mform->addElement('hidden', 'showreport', 1);
+        $mform->setType('showreport', PARAM_INT);
+
         $mform->addElement('hidden', 'userids');
         $mform->setType('userids', PARAM_SEQUENCE);
 

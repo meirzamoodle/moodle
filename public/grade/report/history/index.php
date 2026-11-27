@@ -82,19 +82,17 @@ if ($data = $mform->get_data()) {
 
 $table = new \gradereport_history\output\tablelog('gradereport_history', $context, $url, $filters, $download, $page);
 
-$names = array();
-foreach ($table->get_selected_users() as $key => $user) {
-    $names[$key] = fullname($user);
+$selectedusers = [];
+foreach ($table->get_selected_users() as $user) {
+    $selectedusers[] = ['id' => (int) $user->id, 'fullname' => fullname($user)];
 }
-$userfullnames = implode(', ', $names);
-
-// Set up js.
-\gradereport_history\helper::init_js($course->id, $names);
+$userfullnames = implode(', ', array_column($selectedusers, 'fullname'));
 
 // Now that we have the names, reinitialise the button so its able to control them.
-$button = new \gradereport_history\output\user_button($PAGE->url, get_string('selectusers', 'gradereport_history'), 'get');
-
-$userbutton = $output->render($button);
+$userbutton = \html_writer::react_component('@moodle/lms/gradereport_history/UserSelector', [
+    'courseid' => (int) $course->id,
+    'selectedusers' => $selectedusers,
+]);
 $params = ['course' => $course, 'itemids' => $itemids, 'graders' => $graders,
         'userbutton' => $userbutton, 'userfullnames' => $userfullnames];
 $mform = new \gradereport_history\filter_form(null, $params);
