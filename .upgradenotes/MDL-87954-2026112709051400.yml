@@ -1,0 +1,8 @@
+issueNumber: MDL-87954
+notes:
+  gradereport_history:
+    - type: removed
+      message: >-
+        The `moodle-gradereport_history-userselector` YUI module has been
+        removed. The user selector is now the `gradereport_history/userselector`
+        AMD module.

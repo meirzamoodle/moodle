@@ -47,36 +47,7 @@ class helper {
     public static function init_js($courseid, ?array $currentusers = null) {
         global $PAGE;
 
-        // Load the strings for js.
-        $PAGE->requires->strings_for_js(array(
-            'errajaxsearch',
-            'finishselectingusers',
-            'foundoneuser',
-            'foundnusers',
-            'loadmoreusers',
-            'selectusers',
-        ), 'gradereport_history');
-        $PAGE->requires->strings_for_js(array(
-            'loading'
-        ), 'admin');
-        $PAGE->requires->strings_for_js(array(
-            'noresults',
-            'search'
-        ), 'moodle');
-
-        $arguments = array(
-            'courseid'            => $courseid,
-            'ajaxurl'             => '/grade/report/history/users_ajax.php',
-            'url'                 => $PAGE->url->out(false),
-            'selectedUsers'       => $currentusers,
-        );
-
-        // Load the yui module.
-        $PAGE->requires->yui_module(
-            'moodle-gradereport_history-userselector',
-            'Y.M.gradereport_history.UserSelector.init',
-            array($arguments)
-        );
+        $PAGE->requires->js_call_amd('gradereport_history/userselector', 'init', [$courseid, $currentusers ?? []]);
     }
 
     /**
