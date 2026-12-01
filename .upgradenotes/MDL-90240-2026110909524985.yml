@@ -8,6 +8,10 @@ notes:
         `\core\exception\conflict_exception` with entries built by
         `\core\exception\field_errors_exception::error()`, and each entry is
         returned in the `errors` member with a JSON Pointer to the field.
+    - type: changed
+      message: >-
+        A `\core\exception\required_capability_exception` thrown by a REST API
+        route now returns a 403 problem response instead of a 500.
   core_user:
     - type: improved
       message: >-

@@ -17,7 +17,6 @@
 namespace core_user\route\api;
 
 use core\current_user;
-use core\exception\access_denied_exception;
 use core\exception\not_found_exception;
 use core\router\conditional_request;
 use core\router\response\access_denied_response;
@@ -207,10 +206,7 @@ class users {
 
         $PAGE->set_context(\core\context\system::instance());
 
-        // The router answers a required_capability_exception with a 500, so deny access with a 403 instead.
-        if (!$this->currentuser->has_capability('moodle/user:create', \core\context\system::instance())) {
-            throw new access_denied_exception('nopermissions', 'error', '', get_capability_string('moodle/user:create'));
-        }
+        $this->currentuser->require_capability('moodle/user:create', \core\context\system::instance());
 
         $receipt = $this->creator->create($request->getParsedBody());
         $location = util::get_path_for_callable([self::class, 'get_user'], ['userId' => $receipt['id']]);

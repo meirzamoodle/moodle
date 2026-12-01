@@ -19,6 +19,7 @@ namespace core\router;
 use core\di;
 use core\exception\access_denied_exception;
 use core\exception\invalid_parameter_exception;
+use core\exception\required_capability_exception;
 use core\router\schema\response\payload_response;
 use core\router\schema\response\view_response;
 use GuzzleHttp\Psr7\Response;
@@ -193,6 +194,26 @@ final class response_handler_test extends \advanced_testcase {
 
         // The status code should be 500.
         $this->assertEquals(403, $result->getStatusCode());
+    }
+
+    /**
+     * A failed capability check is mapped to problem details with a 403 status.
+     */
+    public function test_get_response_from_required_capability_exception(): void {
+        $request = new ServerRequest('GET', 'http://example.com/api/items');
+        $exception = new required_capability_exception(
+            \core\context\system::instance(),
+            'moodle/user:create',
+            'nopermissions',
+            'error',
+        );
+
+        $result = di::get(response_handler::class)->get_response_from_exception($request, $exception);
+        $payload = json_decode((string) $result->getBody(), true);
+
+        $this->assertSame(403, $result->getStatusCode());
+        $this->assertSame(403, $payload['status']);
+        $this->assertSame('nopermissions', $payload['errorcode']);
     }
 
     /**

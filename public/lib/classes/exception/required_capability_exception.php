@@ -25,7 +25,7 @@ namespace core\exception;
  * @copyright  2009 Petr Skoda  {@link http://skodak.org}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class required_capability_exception extends moodle_exception {
+class required_capability_exception extends moodle_exception implements response_aware_exception {
     /**
      * Constructor.
      *
@@ -45,6 +45,11 @@ class required_capability_exception extends moodle_exception {
             $link = $context->get_url();
         }
         parent::__construct($errormessage, $stringfile, $link, $capabilityname);
+    }
+
+    #[\Override]
+    public function get_response_classname(): string {
+        return \core\router\response\access_denied_response::class;
     }
 }
 
