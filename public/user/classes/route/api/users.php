@@ -64,7 +64,6 @@ class users {
      * @param visible_user_finder $finder
      * @param user_representation $representation
      * @param current_user $currentuser
-     * @param user_creator $creator
      */
     public function __construct(
         /** @var visible_user_finder Finds the users which the current user can see */
@@ -73,8 +72,6 @@ class users {
         protected user_representation $representation,
         /** @var current_user The user making the request */
         protected current_user $currentuser,
-        /** @var user_creator Creates new users */
-        protected user_creator $creator,
     ) {
     }
 
@@ -179,6 +176,7 @@ class users {
      *
      * @param ResponseInterface $response
      * @param ServerRequestInterface $request
+     * @param user_creator $creator
      * @return payload_response
      */
     #[route(
@@ -201,6 +199,7 @@ class users {
     public function create_user(
         ResponseInterface $response,
         ServerRequestInterface $request,
+        user_creator $creator,
     ): payload_response {
         global $PAGE;
 
@@ -208,7 +207,7 @@ class users {
 
         $this->currentuser->require_capability('moodle/user:create', \core\context\system::instance());
 
-        $receipt = $this->creator->create($request->getParsedBody());
+        $receipt = $creator->create($request->getParsedBody());
         $location = util::get_path_for_callable([self::class, 'get_user'], ['userId' => $receipt['id']]);
 
         return new payload_response(
