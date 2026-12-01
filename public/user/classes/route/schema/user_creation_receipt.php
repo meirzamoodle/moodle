@@ -20,7 +20,6 @@ use core\param;
 use core\router\schema\objects\scalar_type;
 use core\router\schema\objects\schema_object;
 use core\router\schema\referenced_object;
-use core\router\schema\specification;
 
 /**
  * The schema of the receipt returned when a user is created. It never contains a password.
@@ -37,24 +36,12 @@ class user_creation_receipt extends schema_object implements referenced_object {
      */
     public function __construct(...$extra) {
         $extra['content'] = [
-            'id' => new scalar_type(param::INT),
-            'username' => new scalar_type(param::USERNAME),
-            'credentialEmailStatus' => new scalar_type(param::ALPHA),
+            'id' => new scalar_type(param::INT, required: true),
+            'username' => new scalar_type(param::USERNAME, required: true),
+            // Only present when a password was generated.
+            'credentialEmailStatus' => new scalar_type(param::ALPHA, enum: ['sent', 'failed', 'notRequested']),
         ];
 
         parent::__construct(...$extra);
-    }
-
-    #[\Override]
-    public function get_openapi_description(
-        specification $api,
-        ?string $path = null,
-    ): ?\stdClass {
-        $data = parent::get_openapi_description($api, $path);
-        $data->required = ['id', 'username'];
-        // Only present when a password was generated.
-        $data->properties->credentialEmailStatus->enum = ['sent', 'failed', 'notRequested'];
-
-        return $data;
     }
 }

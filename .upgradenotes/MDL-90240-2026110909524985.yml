@@ -8,6 +8,11 @@ notes:
         `\core\exception\conflict_exception` with entries built by
         `\core\exception\field_errors_exception::error()`, and each entry is
         returned in the `errors` member with a JSON Pointer to the field.
+    - type: improved
+      message: >-
+        A REST API `\core\router\schema\objects\scalar_type` now accepts an
+        `enum` of allowed values, and a `schema_object` lists its required
+        scalar properties in the OpenAPI description.
   core_user:
     - type: improved
       message: >-

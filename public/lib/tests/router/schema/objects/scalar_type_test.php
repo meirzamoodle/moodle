@@ -96,4 +96,26 @@ final class scalar_type_test extends route_testcase {
         $this->expectException(invalid_parameter_exception::class);
         $object->validate_data(null);
     }
+
+    public function test_enum_is_described(): void {
+        $object = new scalar_type(param::ALPHA, enum: ['sent', 'failed']);
+
+        $this->assertSame(['sent', 'failed'], $object->get_openapi_description(new specification())->enum);
+    }
+
+    public function test_enum_validation(): void {
+        $object = new scalar_type(param::ALPHA, enum: ['sent', 'failed']);
+
+        $this->assertSame('sent', $object->validate_data('sent'));
+        // An optional value may still be omitted.
+        $this->assertNull($object->validate_data(null));
+
+        $this->expectException(invalid_parameter_exception::class);
+        $object->validate_data('other');
+    }
+
+    public function test_is_required(): void {
+        $this->assertTrue((new scalar_type(param::ALPHA, required: true))->is_required());
+        $this->assertFalse((new scalar_type(param::ALPHA))->is_required());
+    }
 }
