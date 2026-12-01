@@ -88,11 +88,16 @@ class user_creator {
 
         $data += user_creation::DEFAULTS;
         $user = $this->get_record($data);
+        $credentials = new credential_options(
+            password: $data['password'] ?? null,
+            generate: $data['generatePassword'],
+            sendemail: $data['sendPasswordEmail'] ?? null,
+        );
 
         $errors = $this->validate($user);
         // The credential rules depend on the authentication plugin, so they can only be checked when it is valid.
         if (!in_array('#/authenticationMethod', array_column($errors, 'pointer'))) {
-            $errors = array_merge($errors, $this->credentials->validate($user, $data));
+            $errors = array_merge($errors, $this->credentials->validate($user, $credentials));
         }
         if ($errors) {
             throw new unprocessable_entity_exception($errors);
@@ -106,9 +111,9 @@ class user_creator {
 
         $transaction = $this->db->start_delegated_transaction();
         try {
-            $updatepassword = $this->credentials->prepare($user, $data);
+            $updatepassword = $this->credentials->prepare($user, $credentials);
             $user->id = \core\user::create_user($user, $updatepassword, false);
-            $this->credentials->after_insert($user, $data);
+            $this->credentials->after_insert($user, $credentials);
             \core\event\user_created::create_from_userid($user->id)->trigger();
             $transaction->allow_commit();
         } catch (\Throwable $e) {
@@ -116,7 +121,7 @@ class user_creator {
         }
 
         $receipt = ['id' => (int) $user->id, 'username' => $user->username];
-        $status = $this->credentials->deliver($this->db->get_record('user', ['id' => $user->id]), $data);
+        $status = $this->credentials->deliver($this->db->get_record('user', ['id' => $user->id]), $credentials);
         if ($status !== null) {
             $receipt['credentialEmailStatus'] = $status;
         }
