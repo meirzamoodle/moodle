@@ -47,37 +47,25 @@ class credential_provisioner {
      * Get the problems with the requested credentials.
      *
      * @param stdClass $user The new user record, with a valid auth
-     * @param array $data The creation request
+     * @param credential_options $options
      * @return array[] One problem entry per problem, see field_errors_exception::error()
      */
-    public function validate(stdClass $user, array $data): array {
-        $generate = !empty($data['generatePassword']);
-        $haspassword = isset($data['password']) && $data['password'] !== '';
-
-        $problem = null;
-        if (!$this->authentication->is_internal($user->auth)) {
-            if ($haspassword || $generate) {
-                $problem = [$haspassword ? 'password' : 'generatePassword', 'passwordnotsupported'];
-            }
-        } else if ($haspassword && $generate) {
-            $problem = ['generatePassword', 'passwordconflict'];
-        } else if (!$haspassword && !$generate) {
-            $problem = ['password', 'passwordrequired'];
-        } else if ($haspassword && !$this->password->check_policy($data['password'], $errmsg, $user)) {
-            $problem = ['password', 'invalidpasswordpolicy', $errmsg];
-        }
-
+    public function validate(stdClass $user, credential_options $options): array {
         $errors = [];
-        if ($problem) {
-            [$field, $code] = $problem;
-            $errors[] = field_errors_exception::error($code, $problem[2] ?? get_string($code, 'error'), $field);
+        if (!$this->authentication->is_internal($user->auth)) {
+            if ($options->has_password() || $options->generate) {
+                $errors[] = $this->error('passwordnotsupported', $options->has_password() ? 'password' : 'generatePassword');
+            }
+        } else if ($options->has_password() && $options->generate) {
+            $errors[] = $this->error('passwordconflict', 'generatePassword');
+        } else if (!$options->has_password() && !$options->generate) {
+            $errors[] = $this->error('passwordrequired', 'password');
+        } else if ($options->has_password() && !$this->password->check_policy($options->password, $errmsg, $user)) {
+            $errors[] = field_errors_exception::error('invalidpasswordpolicy', $errmsg, 'password');
         }
-        if (array_key_exists('sendPasswordEmail', $data) && !$generate) {
-            $errors[] = field_errors_exception::error(
-                'sendpasswordemailnotgenerated',
-                get_string('sendpasswordemailnotgenerated', 'error'),
-                'sendPasswordEmail',
-            );
+
+        if ($options->sendemail !== null && !$options->generate) {
+            $errors[] = $this->error('sendpasswordemailnotgenerated', 'sendPasswordEmail');
         }
 
         return $errors;
@@ -87,23 +75,22 @@ class credential_provisioner {
      * Set the password of the new user record before it is saved.
      *
      * @param stdClass $user
-     * @param array $data The creation request
+     * @param credential_options $options
      * @return bool Whether the authentication plugin must store the password when the user is saved
      */
-    public function prepare(stdClass $user, array $data): bool {
+    public function prepare(stdClass $user, credential_options $options): bool {
         if (!$this->authentication->is_internal($user->auth)) {
             $user->password = AUTH_PASSWORD_NOT_CACHED;
             return false;
         }
 
-        if ($this->should_email($data)) {
+        if ($options->should_email()) {
             // The password is set when it is emailed, after the user is saved.
             $user->password = '';
             return false;
         }
 
-        // Nobody learns a generated password which is not emailed, so the user must reset it before they can log in.
-        $user->password = empty($data['generatePassword']) ? $data['password'] : $this->password->generate();
+        $user->password = $options->generate ? $this->password->generate() : $options->password;
         return true;
     }
 
@@ -111,10 +98,10 @@ class credential_provisioner {
      * Apply any policy which needs the saved user, within the same transaction.
      *
      * @param stdClass $user The saved user
-     * @param array $data The creation request
+     * @param credential_options $options
      */
-    public function after_insert(stdClass $user, array $data): void {
-        if (!empty($data['generatePassword'])) {
+    public function after_insert(stdClass $user, credential_options $options): void {
+        if ($options->generate) {
             set_user_preference('auth_forcepasswordchange', 1, $user->id);
         }
     }
@@ -123,15 +110,15 @@ class credential_provisioner {
      * Email a generated password, once the user has been committed.
      *
      * @param stdClass $user The full saved user record
-     * @param array $data The creation request
+     * @param credential_options $options
      * @return string|null The credentialEmailStatus, or null if no password was generated
      */
-    public function deliver(stdClass $user, array $data): ?string {
-        if (empty($data['generatePassword'])) {
+    public function deliver(stdClass $user, credential_options $options): ?string {
+        if (!$options->generate) {
             return null;
         }
 
-        if (!$this->should_email($data)) {
+        if (!$options->should_email()) {
             return 'notRequested';
         }
 
@@ -139,12 +126,13 @@ class credential_provisioner {
     }
 
     /**
-     * Whether a generated password should be emailed.
+     * Build a problem entry described by its error string.
      *
-     * @param array $data The creation request
-     * @return bool
+     * @param string $code The error string identifier, in the error component
+     * @param string $field The request field
+     * @return array
      */
-    private function should_email(array $data): bool {
-        return !empty($data['generatePassword']) && ($data['sendPasswordEmail'] ?? true);
+    private function error(string $code, string $field): array {
+        return field_errors_exception::error($code, get_string($code, 'error'), $field);
     }
 }

@@ -30,6 +30,7 @@ use core\exception\unprocessable_entity_exception;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(user_creator::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(credential_provisioner::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(credential_options::class)]
 final class user_creator_test extends \advanced_testcase {
     /** @var array A valid request with an explicit password */
     private const REQUEST = [
