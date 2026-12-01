@@ -12,6 +12,11 @@ notes:
       message: >-
         A `\core\exception\required_capability_exception` thrown by a REST API
         route now returns a 403 problem response instead of a 500.
+    - type: improved
+      message: >-
+        A REST API `\core\router\schema\objects\scalar_type` now accepts an
+        `enum` of allowed values, and a `schema_object` lists its required
+        scalar properties in the OpenAPI description.
   core_user:
     - type: improved
       message: >-

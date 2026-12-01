@@ -20,6 +20,7 @@ use core\exception\field_errors_exception;
 use core\exception\invalid_parameter_exception;
 use core\exception\unprocessable_entity_exception;
 use core\param;
+use core\router\schema\objects\requirable_object;
 use core\router\schema\objects\scalar_type;
 use core\router\schema\objects\schema_object;
 use core\router\schema\objects\type_base;
@@ -34,9 +35,6 @@ use core\router\schema\specification;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class user_creation extends schema_object implements referenced_object {
-    /** @var string[] The fields which must be supplied */
-    public const REQUIRED = ['username', 'firstName', 'lastName', 'email'];
-
     /** @var array The value of each optional field with a default, used when it is omitted */
     public const DEFAULTS = [
         'authenticationMethod' => 'manual',
@@ -53,10 +51,10 @@ class user_creation extends schema_object implements referenced_object {
      */
     public function __construct(...$extra) {
         $extra['content'] = [
-            'username' => new scalar_type(param::USERNAME),
-            'firstName' => new scalar_type(param::NOTAGS),
-            'lastName' => new scalar_type(param::NOTAGS),
-            'email' => new scalar_type(param::EMAIL),
+            'username' => new scalar_type(param::USERNAME, required: true),
+            'firstName' => new scalar_type(param::NOTAGS, required: true),
+            'lastName' => new scalar_type(param::NOTAGS, required: true),
+            'email' => new scalar_type(param::EMAIL, required: true),
             'mailFormat' => new scalar_type(param::INT, description: 'Email format preference: 0 for plain text, 1 for HTML.'),
             'mailDisplay' => new scalar_type(
                 param::INT,
@@ -105,8 +103,10 @@ class user_creation extends schema_object implements referenced_object {
     #[\Override]
     public function validate_data(mixed $data) {
         $errors = [];
-        foreach (array_diff(self::REQUIRED, array_keys($data)) as $field) {
-            $errors[] = field_errors_exception::error('missingfield', get_string('missingfield', 'error', $field), $field);
+        foreach ($this->content as $field => $type) {
+            if ($type instanceof requirable_object && $type->is_required() && !array_key_exists($field, $data)) {
+                $errors[] = field_errors_exception::error('missingfield', get_string('missingfield', 'error', $field), $field);
+            }
         }
         $this->validate_object($this, $data, [], $errors);
 
@@ -195,7 +195,6 @@ class user_creation extends schema_object implements referenced_object {
         ?string $path = null,
     ): ?\stdClass {
         $data = parent::get_openapi_description($api, $path);
-        $data->required = self::REQUIRED;
         $data->additionalProperties = false;
         $data->properties->profile->additionalProperties = false;
         $data->properties->timeZonePreference->type = ['string', 'null'];

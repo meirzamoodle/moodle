@@ -16,6 +16,7 @@
 
 namespace core\router\schema\objects;
 
+use core\exception\invalid_parameter_exception;
 use core\param;
 use core\router\schema\specification;
 
@@ -26,13 +27,14 @@ use core\router\schema\specification;
  * @copyright  2023 Andrew Lyons <andrew@nicols.co.uk>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class scalar_type extends type_base {
+class scalar_type extends type_base implements requirable_object {
     /**
      * Instantiate a new Scalar Type
      *
      * @param param $type The Moodle PARAM_ type
      * @param bool $required Whether the value is required or not
      * @param mixed $default The value used if none was supplied (request bodies only)
+     * @param array|null $enum The allowed values
      * @param mixed[] ...$extra
      */
     public function __construct(
@@ -42,6 +44,8 @@ class scalar_type extends type_base {
         protected bool $required = false,
         /** @var mixed $default The value used if none was supplied (request bodies only) */
         protected mixed $default = null,
+        /** @var array|null The allowed values */
+        protected ?array $enum = null,
         ...$extra,
     ) {
         parent::__construct(...$extra);
@@ -62,14 +66,29 @@ class scalar_type extends type_base {
             $data->type = [$data->type, "null"];
         }
 
+        if ($this->enum) {
+            $data->enum = $this->enum;
+        }
+
         return $data;
     }
 
     #[\Override]
     public function validate_data(mixed $data) {
-        return $this->type->validate_param(
+        $value = $this->type->validate_param(
             param: $data,
             allownull: $this->required ? NULL_NOT_ALLOWED : NULL_ALLOWED,
         );
+
+        if ($value !== null && $this->enum && !in_array($value, $this->enum, true)) {
+            throw new invalid_parameter_exception('The value must be one of: ' . implode(', ', $this->enum));
+        }
+
+        return $value;
+    }
+
+    #[\Override]
+    public function is_required(): bool {
+        return $this->required;
     }
 }
