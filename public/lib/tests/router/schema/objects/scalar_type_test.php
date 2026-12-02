@@ -65,6 +65,42 @@ final class scalar_type_test extends route_testcase {
         $this->assertEquals('integer', $schema->type);
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('nullable_provider')]
+    public function test_nullable(bool $required, ?bool $nullable, bool $expected): void {
+        $object = new scalar_type(type: param::INT, required: $required, nullable: $nullable);
+
+        $this->assertSame($expected, $object->is_nullable());
+
+        $schema = $object->get_openapi_description(new specification());
+        $this->assertEquals($expected ? ['integer', 'null'] : 'integer', $schema->type);
+
+        if ($expected) {
+            $this->assertNull($object->validate_data(null));
+        } else {
+            $this->expectException(invalid_parameter_exception::class);
+            $object->validate_data(null);
+        }
+    }
+
+    /**
+     * Data provider for test_nullable.
+     *
+     * @return \Generator
+     */
+    public static function nullable_provider(): \Generator {
+        yield 'optional defaults to nullable' => [false, null, true];
+        yield 'required defaults to not nullable' => [true, null, false];
+        yield 'required and explicitly nullable' => [true, true, true];
+        yield 'optional and explicitly not nullable' => [false, false, false];
+    }
+
+    public function test_nullable_keeps_pattern(): void {
+        $schema = (new scalar_type(type: param::ALPHA))->get_openapi_description(new specification());
+
+        $this->assertEquals(['string', 'null'], $schema->type);
+        $this->assertObjectHasProperty('pattern', $schema);
+    }
+
     public function test_validation(): void {
         $object = new scalar_type(
             type: param::ALPHA,
