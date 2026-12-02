@@ -15,8 +15,10 @@ notes:
     - type: improved
       message: >-
         A REST API `\core\router\schema\objects\scalar_type` now accepts an
-        `enum` of allowed values, and a `schema_object` lists its required
-        scalar properties in the OpenAPI description.
+        `enum` of allowed values, and a `nullable` option which sets whether
+        null is valid. When `nullable` is not set, a value which is not
+        required is nullable. A `schema_object` lists its required scalar
+        properties in the OpenAPI description.
   core_user:
     - type: improved
       message: >-
