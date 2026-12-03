@@ -134,9 +134,17 @@ final class scalar_type_test extends route_testcase {
     }
 
     public function test_enum_is_described(): void {
-        $object = new scalar_type(param::ALPHA, enum: ['sent', 'failed']);
+        $object = new scalar_type(param::ALPHA, nullable: false, enum: ['sent', 'failed']);
 
         $this->assertSame(['sent', 'failed'], $object->get_openapi_description(new specification())->enum);
+    }
+
+    public function test_nullable_enum_includes_null(): void {
+        $object = new scalar_type(param::ALPHA, enum: ['sent', 'failed']);
+
+        $schema = $object->get_openapi_description(new specification());
+        $this->assertSame(['string', 'null'], $schema->type);
+        $this->assertSame(['sent', 'failed', null], $schema->enum);
     }
 
     public function test_enum_validation(): void {

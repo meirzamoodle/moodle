@@ -69,7 +69,8 @@ class scalar_type extends type_base implements requirable_object {
         }
 
         if ($this->enum) {
-            $data->enum = $this->enum;
+            // A nullable value must list null too, or the enum rejects it.
+            $data->enum = $this->is_nullable() ? [...$this->enum, null] : $this->enum;
         }
 
         return $data;
