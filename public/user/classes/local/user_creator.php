@@ -119,7 +119,7 @@ class user_creator {
      * @param string[] $fieldnames The caller's name for each property, for the error message
      * @return array[] One problem entry per invalid property, keyed by the property
      */
-    private function validate(stdClass $user, array $fieldnames): array {
+    protected function validate(stdClass $user, array $fieldnames): array {
         // The same plugins as core_user_create_users: mnet users need a remote host, and webservice users are not created here.
         $auths = array_diff_key(\core_component::get_plugin_list('auth'), ['mnet' => true, 'webservice' => true]);
         $columns = $this->db->get_columns('user');
@@ -170,7 +170,7 @@ class user_creator {
      * @param string[] $fieldnames
      * @throws conflict_exception
      */
-    private function check_conflicts(stdClass $user, array $fieldnames): void {
+    protected function check_conflicts(stdClass $user, array $fieldnames): void {
         global $CFG;
 
         $errors = [];

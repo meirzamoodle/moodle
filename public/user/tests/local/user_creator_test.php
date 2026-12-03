@@ -375,6 +375,36 @@ final class user_creator_test extends \advanced_testcase {
         }
     }
 
+    public function test_subclass_can_add_a_rule(): void {
+        $creator = new class (
+            \core\di::get(\core\dml\database_proxy::class),
+            \core\di::get(credential_provisioner::class),
+        ) extends user_creator {
+            #[\Override]
+            protected function validate(\stdClass $user, array $fieldnames): array {
+                $errors = parent::validate($user, $fieldnames);
+                if (!str_ends_with($user->email, '@example.org')) {
+                    $errors['email'] = field_errors_exception::error('invalidvalue', 'Use a school address', 'email');
+                }
+                return $errors;
+            }
+        };
+
+        try {
+            $creator->create(
+                user_creation::get_user(self::REQUEST),
+                user_creation::get_credential_options(self::REQUEST),
+                user_creation::FIELD_NAMES,
+            );
+            $this->fail('Expected the extra rule to reject the request');
+        } catch (unprocessable_entity_exception $e) {
+            $this->assertSame(['#/email:invalidvalue'], array_map(
+                fn (array $error): string => "{$error['pointer']}:{$error['code']}",
+                $e->errors,
+            ));
+        }
+    }
+
     public function test_unknown_timezone_is_rejected(): void {
         $this->assertSame(
             ['#/timeZonePreference:invalidvalue'],
