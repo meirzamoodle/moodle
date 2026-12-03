@@ -39,7 +39,11 @@ class user_creation_receipt extends schema_object implements referenced_object {
             'id' => new scalar_type(param::INT, required: true),
             'username' => new scalar_type(param::USERNAME, required: true),
             // Only present when a password was generated.
-            'credentialEmailStatus' => new scalar_type(param::ALPHA, enum: ['sent', 'failed', 'notRequested']),
+            'credentialEmailStatus' => new scalar_type(
+                param::ALPHA,
+                nullable: false,
+                enum: ['sent', 'failed', 'notRequested'],
+            ),
         ];
 
         parent::__construct(...$extra);

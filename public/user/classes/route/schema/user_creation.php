@@ -85,44 +85,52 @@ class user_creation extends schema_object implements referenced_object {
      * @param mixed[] ...$extra
      */
     public function __construct(...$extra) {
+        // An optional field may be left out, but not sent as null.
+        $optional = fn (param $type, ?string $description = null): scalar_type => new scalar_type(
+            $type,
+            nullable: false,
+            description: $description,
+        );
+
         $extra['content'] = [
             'username' => new scalar_type(param::USERNAME, required: true),
             'firstName' => new scalar_type(param::NOTAGS, required: true),
             'lastName' => new scalar_type(param::NOTAGS, required: true),
             'email' => new scalar_type(param::EMAIL, required: true),
-            'mailFormat' => new scalar_type(param::INT, description: 'Email format preference: 0 for plain text, 1 for HTML.'),
-            'mailDisplay' => new scalar_type(
+            'mailFormat' => $optional(param::INT, description: 'Email format preference: 0 for plain text, 1 for HTML.'),
+            'mailDisplay' => $optional(
                 param::INT,
                 description: 'Email visibility preference: 0 for hidden, 1 for everyone, 2 for course members.',
             ),
-            'idnumber' => new scalar_type(param::RAW),
-            'firstNamePhonetic' => new scalar_type(param::NOTAGS),
-            'lastNamePhonetic' => new scalar_type(param::NOTAGS),
-            'middleName' => new scalar_type(param::NOTAGS),
-            'alternateName' => new scalar_type(param::NOTAGS),
-            'language' => new scalar_type(param::LANG),
-            'calendarType' => new scalar_type(
+            'idnumber' => $optional(param::RAW),
+            'firstNamePhonetic' => $optional(param::NOTAGS),
+            'lastNamePhonetic' => $optional(param::NOTAGS),
+            'middleName' => $optional(param::NOTAGS),
+            'alternateName' => $optional(param::NOTAGS),
+            'language' => $optional(param::LANG),
+            'calendarType' => $optional(
                 param::PLUGIN,
                 description: 'Calendar type preference. An empty value follows the site calendar.',
             ),
-            'authenticationMethod' => new scalar_type(param::AUTH),
-            'confirmed' => new scalar_type(param::BOOL),
-            'suspended' => new scalar_type(param::BOOL),
-            'profileImageAlt' => new scalar_type(param::TEXT),
+            'authenticationMethod' => $optional(param::AUTH),
+            'confirmed' => $optional(param::BOOL),
+            'suspended' => $optional(param::BOOL),
+            'profileImageAlt' => $optional(param::TEXT),
+            // Null is allowed here, and follows the server timezone.
             'timeZonePreference' => new scalar_type(param::TIMEZONE),
             'profile' => new schema_object(content: [
-                'city' => new scalar_type(param::TEXT),
-                'country' => new scalar_type(param::ALPHA),
-                'institution' => new scalar_type(param::TEXT),
-                'department' => new scalar_type(param::TEXT),
-                'address' => new scalar_type(param::TEXT),
-                'description' => new scalar_type(param::RAW),
-                'phone' => new scalar_type(param::NOTAGS),
-                'mobilePhone' => new scalar_type(param::NOTAGS),
+                'city' => $optional(param::TEXT),
+                'country' => $optional(param::ALPHA),
+                'institution' => $optional(param::TEXT),
+                'department' => $optional(param::TEXT),
+                'address' => $optional(param::TEXT),
+                'description' => $optional(param::RAW),
+                'phone' => $optional(param::NOTAGS),
+                'mobilePhone' => $optional(param::NOTAGS),
             ]),
-            'password' => new scalar_type(param::RAW),
-            'generatePassword' => new scalar_type(param::BOOL),
-            'sendPasswordEmail' => new scalar_type(param::BOOL),
+            'password' => $optional(param::RAW),
+            'generatePassword' => $optional(param::BOOL),
+            'sendPasswordEmail' => $optional(param::BOOL),
         ];
 
         parent::__construct(...$extra);
@@ -227,7 +235,7 @@ class user_creation extends schema_object implements referenced_object {
                 }
             } else {
                 // A single value, such as a name or a flag, must match its type.
-                $valid = $this->is_valid_scalar($field, $type, $value);
+                $valid = $this->is_valid_scalar($type, $value);
             }
 
             // Report a value of the wrong kind.
@@ -244,17 +252,11 @@ class user_creation extends schema_object implements referenced_object {
     /**
      * Whether a scalar value is valid for its field.
      *
-     * @param string $field
      * @param type_base $type
      * @param mixed $value
      * @return bool
      */
-    private function is_valid_scalar(string $field, type_base $type, mixed $value): bool {
-        if ($value === null) {
-            // Only a field whose default is null may be sent as null.
-            return array_key_exists($field, self::DEFAULTS) && self::DEFAULTS[$field] === null;
-        }
-
+    private function is_valid_scalar(type_base $type, mixed $value): bool {
         try {
             $type->validate_data($value);
             return true;
@@ -271,7 +273,6 @@ class user_creation extends schema_object implements referenced_object {
         $data = parent::get_openapi_description($api, $path);
         $data->additionalProperties = false;
         $data->properties->profile->additionalProperties = false;
-        $data->properties->timeZonePreference->type = ['string', 'null'];
         $data->properties->password->writeOnly = true;
         foreach (self::DEFAULTS as $field => $default) {
             $data->properties->{$field}->default = $default;
