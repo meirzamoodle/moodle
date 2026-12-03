@@ -18,6 +18,7 @@ namespace core_user\route\schema;
 
 use core\exception\unprocessable_entity_exception;
 use core\router\schema\specification;
+use core_user\local\credential_options;
 
 /**
  * Tests for the UserCreation request schema.
@@ -94,6 +95,37 @@ final class user_creation_test extends \advanced_testcase {
                 'mailFormat' => 'html',
                 'calendarType' => 'Not a plugin',
             ] + self::MINIMAL),
+        );
+    }
+
+    public function test_get_user(): void {
+        $user = user_creation::get_user([
+            'username' => 'alice',
+            'firstName' => 'Alice',
+            'suspended' => true,
+            'profile' => ['phone' => '0123'],
+            'generatePassword' => true,
+        ]);
+
+        $this->assertEquals((object) [
+            'username' => 'alice',
+            'firstname' => 'Alice',
+            'auth' => 'manual',
+            'confirmed' => 1,
+            'suspended' => 1,
+            'timezone' => null,
+            'phone1' => '0123',
+        ], $user);
+    }
+
+    public function test_get_credential_options(): void {
+        $this->assertEquals(
+            new credential_options(generate: true, sendemail: false),
+            user_creation::get_credential_options(['generatePassword' => true, 'sendPasswordEmail' => false]),
+        );
+        $this->assertEquals(
+            new credential_options(password: 'Secret-Pass-1'),
+            user_creation::get_credential_options(['password' => 'Secret-Pass-1']),
         );
     }
 

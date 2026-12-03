@@ -20,47 +20,16 @@ use core\dml\database_proxy;
 use core\exception\conflict_exception;
 use core\exception\field_errors_exception;
 use core\exception\unprocessable_entity_exception;
-use core_user\route\schema\user_creation;
 use stdClass;
 
 /**
- * Creates a user from a UserCreation request.
+ * Creates a user from a user record.
  *
  * @package    core_user
  * @copyright  Meirza Arson <meirza.arson@moodle.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class user_creator {
-    /** @var string[] The user record property for each request field */
-    private const FIELDS = [
-        'username' => 'username',
-        'firstName' => 'firstname',
-        'lastName' => 'lastname',
-        'email' => 'email',
-        'mailFormat' => 'mailformat',
-        'mailDisplay' => 'maildisplay',
-        'idnumber' => 'idnumber',
-        'firstNamePhonetic' => 'firstnamephonetic',
-        'lastNamePhonetic' => 'lastnamephonetic',
-        'middleName' => 'middlename',
-        'alternateName' => 'alternatename',
-        'language' => 'lang',
-        'calendarType' => 'calendartype',
-        'authenticationMethod' => 'auth',
-        'confirmed' => 'confirmed',
-        'suspended' => 'suspended',
-        'profileImageAlt' => 'imagealt',
-        'timeZonePreference' => 'timezone',
-        'profile.city' => 'city',
-        'profile.country' => 'country',
-        'profile.institution' => 'institution',
-        'profile.department' => 'department',
-        'profile.address' => 'address',
-        'profile.description' => 'description',
-        'profile.phone' => 'phone1',
-        'profile.mobilePhone' => 'phone2',
-    ];
-
     /**
      * Constructor.
      *
@@ -78,42 +47,38 @@ class user_creator {
     /**
      * Create a user.
      *
-     * @param array $data A request which is valid against the UserCreation schema
+     * @param stdClass $user The new user record, with an auth and any other properties to save
+     * @param credential_options $options
+     * @param string[] $fieldnames The caller's name for each user property or credential option, used to point
+     *     at it in errors, nested names separated by a slash. Any other is pointed at by its own name.
      * @return array The UserCreationReceipt
      * @throws unprocessable_entity_exception If any value is not allowed
      * @throws conflict_exception If the username or email address is already in use
      */
-    public function create(array $data): array {
+    public function create(stdClass $user, credential_options $options, array $fieldnames = []): array {
         global $CFG;
 
-        $data += user_creation::DEFAULTS;
-        $user = $this->get_record($data);
-        $credentials = new credential_options(
-            password: $data['password'] ?? null,
-            generate: $data['generatePassword'],
-            sendemail: $data['sendPasswordEmail'] ?? null,
-        );
-
-        $errors = $this->validate($user);
+        $user = clone $user;
+        $errors = $this->validate($user, $fieldnames);
         // The credential rules depend on the authentication plugin, so they can only be checked when it is valid.
-        if (!in_array('#/authenticationMethod', array_column($errors, 'pointer'))) {
-            $errors = array_merge($errors, $this->credentials->validate($user, $credentials));
+        if (!array_key_exists('auth', $errors)) {
+            $errors = array_merge($errors, $this->credentials->validate($user, $options));
         }
         if ($errors) {
-            throw new unprocessable_entity_exception($errors);
+            throw new unprocessable_entity_exception($this->name_errors(array_values($errors), $fieldnames));
         }
 
         $user->timezone ??= '99';
         $user->mnethostid = $CFG->mnet_localhost_id;
         // Two concurrent requests can both pass this check. The second then fails on the unique username index
         // with a 500 rather than a 409.
-        $this->check_conflicts($user);
+        $this->check_conflicts($user, $fieldnames);
 
         $transaction = $this->db->start_delegated_transaction();
         try {
-            $updatepassword = $this->credentials->prepare($user, $credentials);
+            $updatepassword = $this->credentials->prepare($user, $options);
             $user->id = \core\user::create_user($user, $updatepassword, false);
-            $this->credentials->after_insert($user, $credentials);
+            $this->credentials->after_insert($user, $options);
             \core\event\user_created::create_from_userid($user->id)->trigger();
             $transaction->allow_commit();
         } catch (\Throwable $e) {
@@ -121,7 +86,7 @@ class user_creator {
         }
 
         $receipt = ['id' => (int) $user->id, 'username' => $user->username];
-        $status = $this->credentials->deliver($this->db->get_record('user', ['id' => $user->id]), $credentials);
+        $status = $this->credentials->deliver($this->db->get_record('user', ['id' => $user->id]), $options);
         if ($status !== null) {
             $receipt['credentialEmailStatus'] = $status;
         }
@@ -130,46 +95,42 @@ class user_creator {
     }
 
     /**
-     * Build the user record from the request.
+     * Point each problem entry at the caller's name for the property or option it is about.
      *
-     * @param array $data
-     * @return stdClass
+     * @param array[] $errors Entries pointing at a property or option name
+     * @param string[] $fieldnames
+     * @return array[]
      */
-    private function get_record(array $data): stdClass {
-        foreach ($data['profile'] ?? [] as $key => $value) {
-            $data["profile.{$key}"] = $value;
-        }
-
-        $user = new stdClass();
-        foreach (self::FIELDS as $field => $property) {
-            if (array_key_exists($field, $data)) {
-                $user->{$property} = $data[$field];
+    private function name_errors(array $errors, array $fieldnames): array {
+        return array_map(function (array $error) use ($fieldnames): array {
+            $name = $fieldnames[substr($error['pointer'], 2)] ?? null;
+            if ($name === null) {
+                return $error;
             }
-        }
-        $user->confirmed = (int) $user->confirmed;
-        $user->suspended = (int) $user->suspended;
 
-        return $user;
+            return field_errors_exception::error($error['code'], $error['detail'], ...explode('/', $name));
+        }, $errors);
     }
 
     /**
      * Get the problems with the values of the user record.
      *
      * @param stdClass $user
-     * @return array[] One problem entry per invalid field
+     * @param string[] $fieldnames The caller's name for each property, for the error message
+     * @return array[] One problem entry per invalid property, keyed by the property
      */
-    private function validate(stdClass $user): array {
+    private function validate(stdClass $user, array $fieldnames): array {
         // The same plugins as core_user_create_users: mnet users need a remote host, and webservice users are not created here.
         $auths = array_diff_key(\core_component::get_plugin_list('auth'), ['mnet' => true, 'webservice' => true]);
         $columns = $this->db->get_columns('user');
 
         $errors = [];
-        foreach (self::FIELDS as $field => $property) {
-            if (!isset($user->{$property})) {
+        foreach ((array) $user as $property => $value) {
+            // A null value is left for the default, and anything which is not a column is not saved.
+            if ($value === null || !isset($columns[$property])) {
                 continue;
             }
 
-            $value = $user->{$property};
             $valid = match ($property) {
                 'auth' => array_key_exists($value, $auths),
                 // The same choices as the email preference forms: 0 for plain text, 1 for HTML.
@@ -190,10 +151,11 @@ class user_creator {
             }
 
             if (!$valid) {
-                $errors[] = field_errors_exception::error(
+                $name = str_replace('/', '.', $fieldnames[$property] ?? $property);
+                $errors[$property] = field_errors_exception::error(
                     'invalidvalue',
-                    get_string('invalidvalue', 'error', $field),
-                    ...explode('.', $field),
+                    get_string('invalidvalue', 'error', $name),
+                    $property,
                 );
             }
         }
@@ -205,9 +167,10 @@ class user_creator {
      * Check that the username, and the email address where the site requires it, are not already in use.
      *
      * @param stdClass $user
+     * @param string[] $fieldnames
      * @throws conflict_exception
      */
-    private function check_conflicts(stdClass $user): void {
+    private function check_conflicts(stdClass $user, array $fieldnames): void {
         global $CFG;
 
         $errors = [];
@@ -223,7 +186,7 @@ class user_creator {
         }
 
         if ($errors) {
-            throw new conflict_exception($errors);
+            throw new conflict_exception($this->name_errors($errors, $fieldnames));
         }
     }
 }
