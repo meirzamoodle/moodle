@@ -26,6 +26,8 @@ use core\router\schema\objects\schema_object;
 use core\router\schema\objects\type_base;
 use core\router\schema\referenced_object;
 use core\router\schema\specification;
+use core_user\local\credential_options;
+use stdClass;
 
 /**
  * The schema of a request to create a user.
@@ -43,6 +45,39 @@ class user_creation extends schema_object implements referenced_object {
         'timeZonePreference' => null,
         'generatePassword' => false,
     ];
+
+    /** @var string[] The request field for each user record property, nested fields separated by a slash */
+    public const PROPERTIES = [
+        'username' => 'username',
+        'firstname' => 'firstName',
+        'lastname' => 'lastName',
+        'email' => 'email',
+        'mailformat' => 'mailFormat',
+        'maildisplay' => 'mailDisplay',
+        'idnumber' => 'idnumber',
+        'firstnamephonetic' => 'firstNamePhonetic',
+        'lastnamephonetic' => 'lastNamePhonetic',
+        'middlename' => 'middleName',
+        'alternatename' => 'alternateName',
+        'lang' => 'language',
+        'calendartype' => 'calendarType',
+        'auth' => 'authenticationMethod',
+        'confirmed' => 'confirmed',
+        'suspended' => 'suspended',
+        'imagealt' => 'profileImageAlt',
+        'timezone' => 'timeZonePreference',
+        'city' => 'profile/city',
+        'country' => 'profile/country',
+        'institution' => 'profile/institution',
+        'department' => 'profile/department',
+        'address' => 'profile/address',
+        'description' => 'profile/description',
+        'phone1' => 'profile/phone',
+        'phone2' => 'profile/mobilePhone',
+    ];
+
+    /** @var string[] The request field for each user record property and credential option, for error pointers */
+    public const FIELD_NAMES = self::PROPERTIES + ['generate' => 'generatePassword', 'sendemail' => 'sendPasswordEmail'];
 
     /**
      * Constructor.
@@ -91,6 +126,45 @@ class user_creation extends schema_object implements referenced_object {
         ];
 
         parent::__construct(...$extra);
+    }
+
+    /**
+     * Build the user record from a valid request.
+     *
+     * @param array $data
+     * @return stdClass
+     */
+    public static function get_user(array $data): stdClass {
+        $data += self::DEFAULTS;
+
+        foreach ($data['profile'] ?? [] as $key => $value) {
+            $data["profile/{$key}"] = $value;
+        }
+
+        $user = new stdClass();
+        foreach (self::PROPERTIES as $property => $field) {
+            if (array_key_exists($field, $data)) {
+                $user->{$property} = $data[$field];
+            }
+        }
+        $user->confirmed = (int) $user->confirmed;
+        $user->suspended = (int) $user->suspended;
+
+        return $user;
+    }
+
+    /**
+     * Get the credentials asked for in a valid request.
+     *
+     * @param array $data
+     * @return credential_options
+     */
+    public static function get_credential_options(array $data): credential_options {
+        return new credential_options(
+            password: $data['password'] ?? null,
+            generate: $data['generatePassword'] ?? self::DEFAULTS['generatePassword'],
+            sendemail: $data['sendPasswordEmail'] ?? null,
+        );
     }
 
     /**

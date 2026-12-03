@@ -54,10 +54,10 @@ class credential_provisioner {
         $errors = [];
         if (!$this->authentication->is_internal($user->auth)) {
             if ($options->has_password() || $options->generate) {
-                $errors[] = $this->error('passwordnotsupported', $options->has_password() ? 'password' : 'generatePassword');
+                $errors[] = $this->error('passwordnotsupported', $options->has_password() ? 'password' : 'generate');
             }
         } else if ($options->has_password() && $options->generate) {
-            $errors[] = $this->error('passwordconflict', 'generatePassword');
+            $errors[] = $this->error('passwordconflict', 'generate');
         } else if (!$options->has_password() && !$options->generate) {
             $errors[] = $this->error('passwordrequired', 'password');
         } else if ($options->has_password() && !$this->password->check_policy($options->password, $errmsg, $user)) {
@@ -65,7 +65,7 @@ class credential_provisioner {
         }
 
         if ($options->sendemail !== null && !$options->generate) {
-            $errors[] = $this->error('sendpasswordemailnotgenerated', 'sendPasswordEmail');
+            $errors[] = $this->error('sendpasswordemailnotgenerated', 'sendemail');
         }
 
         return $errors;
@@ -129,7 +129,7 @@ class credential_provisioner {
      * Build a problem entry described by its error string.
      *
      * @param string $code The error string identifier, in the error component
-     * @param string $field The request field
+     * @param string $field The credential option
      * @return array
      */
     private function error(string $code, string $field): array {

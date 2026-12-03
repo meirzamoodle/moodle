@@ -41,6 +41,7 @@ use core_user\route\requests\user_creation_request;
 use core_user\route\responses\user_collection_response;
 use core_user\route\responses\user_creation_receipt_response;
 use core_user\route\responses\user_response;
+use core_user\route\schema\user_creation;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -207,7 +208,12 @@ class users {
 
         $this->currentuser->require_capability('moodle/user:create', \core\context\system::instance());
 
-        $receipt = $creator->create($request->getParsedBody());
+        $data = $request->getParsedBody();
+        $receipt = $creator->create(
+            user_creation::get_user($data),
+            user_creation::get_credential_options($data),
+            user_creation::FIELD_NAMES,
+        );
         $location = util::get_path_for_callable([self::class, 'get_user'], ['userId' => $receipt['id']]);
 
         return new payload_response(

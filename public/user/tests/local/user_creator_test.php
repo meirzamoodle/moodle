@@ -19,6 +19,7 @@ namespace core_user\local;
 use core\exception\conflict_exception;
 use core\exception\field_errors_exception;
 use core\exception\unprocessable_entity_exception;
+use core_user\route\schema\user_creation;
 
 /**
  * Tests for the user creator.
@@ -48,13 +49,34 @@ final class user_creator_test extends \advanced_testcase {
     }
 
     /**
-     * Create a user from the request.
+     * Create a user from the request, as the REST API does.
      *
      * @param array $data
      * @return array The receipt
      */
     private function create(array $data): array {
-        return \core\di::get(user_creator::class)->create($data);
+        return \core\di::get(user_creator::class)->create(
+            user_creation::get_user($data),
+            user_creation::get_credential_options($data),
+            user_creation::FIELD_NAMES,
+        );
+    }
+
+    /**
+     * A valid user record, as a caller with no request of its own would build it.
+     *
+     * @return \stdClass
+     */
+    private function get_record(): \stdClass {
+        return (object) [
+            'username' => 'alice',
+            'firstname' => 'Alice',
+            'lastname' => 'Anderson',
+            'email' => 'alice@example.com',
+            'auth' => 'manual',
+            'confirmed' => 1,
+            'suspended' => 0,
+        ];
     }
 
     /**
@@ -310,6 +332,47 @@ final class user_creator_test extends \advanced_testcase {
             'profile' => ['country' => 'ZZ'],
         ] + self::REQUEST));
         $this->assertFalse($DB->record_exists('user', ['username' => 'alice']));
+    }
+
+    public function test_invalid_value_detail_uses_the_request_name(): void {
+        try {
+            $this->create(self::REQUEST + ['profile' => ['country' => 'ZZ']]);
+            $this->fail('Expected the request to be rejected');
+        } catch (unprocessable_entity_exception $e) {
+            $this->assertSame(get_string('invalidvalue', 'error', 'profile.country'), $e->errors[0]['detail']);
+        }
+    }
+
+    public function test_plain_record_is_saved(): void {
+        global $DB;
+
+        $user = $this->get_record();
+        $user->phone1 = '0123';
+
+        $receipt = \core\di::get(user_creator::class)->create($user, new credential_options(password: 'Secret-Pass-1'));
+
+        $saved = $DB->get_record('user', ['id' => $receipt['id']]);
+        $this->assertSame('0123', $saved->phone1);
+        $this->assertTrue(validate_internal_user_password($saved, 'Secret-Pass-1'));
+    }
+
+    public function test_plain_record_errors_use_property_names(): void {
+        $user = $this->get_record();
+        $user->country = 'ZZ';
+
+        try {
+            \core\di::get(user_creator::class)->create(
+                $user,
+                new credential_options(password: 'Secret-Pass-1', generate: true),
+            );
+            $this->fail('Expected the record to be rejected');
+        } catch (unprocessable_entity_exception $e) {
+            $this->assertSame(
+                ['#/country:invalidvalue', '#/generate:passwordconflict'],
+                array_map(fn (array $error): string => "{$error['pointer']}:{$error['code']}", $e->errors),
+            );
+            $this->assertSame(get_string('invalidvalue', 'error', 'country'), $e->errors[0]['detail']);
+        }
     }
 
     public function test_unknown_timezone_is_rejected(): void {
