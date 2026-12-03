@@ -98,6 +98,16 @@ final class user_creation_test extends \advanced_testcase {
         );
     }
 
+    public function test_null_values(): void {
+        $this->assertSame(
+            ['#/idnumber:invalidvalue', '#/profile/city:invalidvalue'],
+            $this->get_errors(['idnumber' => null, 'profile' => ['city' => null]] + self::MINIMAL),
+        );
+        // The timezone preference is the one optional field which may be null, to follow the server timezone.
+        $data = (new user_creation())->validate_data(['timeZonePreference' => null] + self::MINIMAL);
+        $this->assertNull($data['timeZonePreference']);
+    }
+
     public function test_get_user(): void {
         $user = user_creation::get_user([
             'username' => 'alice',
@@ -139,6 +149,11 @@ final class user_creation_test extends \advanced_testcase {
         $this->assertFalse($data->additionalProperties);
         $this->assertFalse($data->properties->profile->additionalProperties);
         $this->assertSame(['string', 'null'], $data->properties->timeZonePreference->type);
+        // Other optional fields may be left out, but not sent as null.
+        $this->assertSame('string', $data->properties->idnumber->type);
+        $this->assertSame('integer', $data->properties->mailFormat->type);
+        $this->assertSame('boolean', $data->properties->generatePassword->type);
+        $this->assertSame('string', $data->properties->profile->properties->city->type);
         $this->assertTrue($data->properties->password->writeOnly);
         $this->assertSame('manual', $data->properties->authenticationMethod->default);
         $this->assertFalse($data->properties->generatePassword->default);
