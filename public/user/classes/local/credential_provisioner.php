@@ -122,7 +122,9 @@ class credential_provisioner {
             return 'notRequested';
         }
 
-        return setnew_password_and_mail($user) ? 'sent' : 'failed';
+        // A suspended user is not emailed, though the password is still set.
+        $sent = setnew_password_and_mail($user) && empty($user->suspended);
+        return $sent ? 'sent' : 'failed';
     }
 
     /**

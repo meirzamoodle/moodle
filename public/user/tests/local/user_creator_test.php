@@ -255,6 +255,17 @@ final class user_creator_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('user', ['id' => $receipt['id']]));
     }
 
+    public function test_suspended_user_is_not_emailed(): void {
+        $emails = $this->redirectEmails();
+        $request = self::REQUEST;
+        unset($request['password']);
+
+        $receipt = $this->create($request + ['generatePassword' => true, 'suspended' => true]);
+
+        $this->assertSame('failed', $receipt['credentialEmailStatus']);
+        $this->assertSame(0, $emails->count());
+    }
+
     public function test_external_authentication_has_no_password(): void {
         global $DB;
 
