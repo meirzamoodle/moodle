@@ -27,11 +27,11 @@ abstract class field_errors_exception extends moodle_exception implements respon
     /**
      * Constructor.
      *
-     * @param array<array{pointer: string, code: string, detail: string}> $errors One entry per problem
+     * @param array[] $errors One entry per problem, see field_errors_exception::error()
      * @param string $errorcode The error string identifier
      */
     public function __construct(
-        /** @var array<array{pointer: string, code: string, detail: string}> One entry per problem */
+        /** @var array[] One entry per problem, see error() */
         public readonly array $errors,
         string $errorcode,
     ) {

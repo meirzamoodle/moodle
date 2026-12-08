@@ -27,7 +27,7 @@ class unprocessable_entity_exception extends field_errors_exception {
     /**
      * Constructor.
      *
-     * @param array<array{pointer: string, code: string, detail: string}> $errors One entry per problem
+     * @param array[] $errors One entry per problem, see field_errors_exception::error()
      */
     public function __construct(array $errors) {
         parent::__construct($errors, 'unprocessableentity');
