@@ -255,6 +255,22 @@ final class user_creator_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('user', ['id' => $receipt['id']]));
     }
 
+    public function test_email_exception_is_reported_as_failed(): void {
+        global $DB;
+
+        $this->redirectHook(
+            \core\hook\email\before_email_to_user::class,
+            fn () => throw new \moodle_exception('error'),
+        );
+        $request = self::REQUEST;
+        unset($request['password']);
+
+        $receipt = $this->create($request + ['generatePassword' => true]);
+
+        $this->assertSame('failed', $receipt['credentialEmailStatus']);
+        $this->assertTrue($DB->record_exists('user', ['id' => $receipt['id']]));
+    }
+
     public function test_suspended_user_is_not_emailed(): void {
         $emails = $this->redirectEmails();
         $request = self::REQUEST;

@@ -122,8 +122,13 @@ class credential_provisioner {
             return 'notRequested';
         }
 
-        // A suspended user is not emailed, though the password is still set.
-        $sent = setnew_password_and_mail($user) && empty($user->suspended);
+        try {
+            // A suspended user is not emailed, though the password is still set.
+            $sent = setnew_password_and_mail($user) && empty($user->suspended);
+        } catch (\Throwable $e) {
+            // The user is already saved, so an email which throws, for example from a hook, is a failed email.
+            $sent = false;
+        }
         return $sent ? 'sent' : 'failed';
     }
 
