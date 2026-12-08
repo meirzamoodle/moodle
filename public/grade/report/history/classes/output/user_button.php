@@ -35,7 +35,9 @@ defined('MOODLE_INTERNAL') || die;
  * @copyright  2013 NetSpot Pty Ltd (https://www.netspot.com.au)
  * @author     Adam Olley <adam.olley@netspot.com.au>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 MDL-87954 - render @moodle/lms/gradereport_history/UserSelector instead.
  */
+#[\core\attribute\deprecated('@moodle/lms/gradereport_history/UserSelector', since: '6.0', mdl: 'MDL-87954')]
 class user_button extends \single_button implements \renderable {
     /**
      * Initialises the new select_user_button.
@@ -45,6 +47,7 @@ class user_button extends \single_button implements \renderable {
      * @param string $method Either post or get
      */
     public function __construct(\moodle_url $url, $label, $method = 'post') {
+        \core\deprecation::emit_deprecation(self::class);
         parent::__construct($url, $label, $method);
         $this->class = 'singlebutton selectusersbutton gradereport_history_plugin';
         $this->formid = \html_writer::random_id('selectusersbutton');

@@ -133,7 +133,6 @@ class tablelog extends \table_sql implements \renderable {
         // Set table url.
         $urlparams = (array)$this->filters;
         unset($urlparams['submitbutton']);
-        unset($urlparams['userfullnames']);
         $url->params($urlparams);
         $this->define_baseurl($url);
 

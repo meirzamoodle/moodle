@@ -43,9 +43,13 @@ class helper {
      * @param array $currentusers List of currently selected users.
      *
      * @return output\user_button the user select button.
+     * @deprecated since Moodle 6.0 MDL-87954 - render @moodle/lms/gradereport_history/UserSelector instead.
      */
+    #[\core\attribute\deprecated('@moodle/lms/gradereport_history/UserSelector', since: '6.0', mdl: 'MDL-87954')]
     public static function init_js($courseid, ?array $currentusers = null) {
         global $PAGE;
+
+        \core\deprecation::emit_deprecation([self::class, __FUNCTION__]);
 
         // Load the strings for js.
         $PAGE->requires->strings_for_js(array(

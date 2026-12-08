@@ -58,8 +58,9 @@ $useroptions = array('link' => false, 'visibletoscreenreaders' => false);
 // Format the user record.
 foreach ($users as $user) {
     $newuser = new stdClass();
-    $newuser->userid = $user->id;
+    $newuser->userid = (int) $user->id;
     $newuser->picture = $OUTPUT->user_picture($user, $useroptions);
+    $newuser->profileimageurl = (new user_picture($user))->get_url($PAGE)->out(false);
     $newuser->fullname = fullname($user);
     $fieldvalues = [];
     foreach ($extrafields as $field) {

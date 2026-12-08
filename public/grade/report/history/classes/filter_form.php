@@ -49,12 +49,9 @@ class filter_form extends \moodleform {
         $course   = $this->_customdata['course'];
         $itemids  = $this->_customdata['itemids'];
         $graders  = $this->_customdata['graders'];
-        $userbutton = $this->_customdata['userbutton'];
-        $userfullnames = $this->_customdata['userfullnames'];
-        $names = \html_writer::span($userfullnames, 'selectednames');
+        $userselector = $this->_customdata['userselector'];
 
-        $mform->addElement('static', 'userselect', get_string('selectusers', 'gradereport_history'), $userbutton);
-        $mform->addElement('static', 'selectednames', get_string('selectedusers', 'gradereport_history'), $names);
+        $mform->addElement('static', 'userselect', get_string('selectusers', 'gradereport_history'), $userselector);
 
         $mform->addElement('select', 'itemid', get_string('gradeitem', 'grades'), $itemids);
         $mform->setType('itemid', PARAM_INT);
@@ -71,11 +68,11 @@ class filter_form extends \moodleform {
         $mform->addElement('hidden', 'id', $course->id);
         $mform->setType('id', PARAM_INT);
 
+        $mform->addElement('hidden', 'showreport', 1);
+        $mform->setType('showreport', PARAM_INT);
+
         $mform->addElement('hidden', 'userids');
         $mform->setType('userids', PARAM_SEQUENCE);
-
-        $mform->addElement('hidden', 'userfullnames');
-        $mform->setType('userfullnames', PARAM_TEXT);
 
         // Add a submit button.
         $mform->addElement('submit', 'submitbutton', get_string('submit'));

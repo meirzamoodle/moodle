@@ -26,6 +26,9 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversMethod(\gradereport_history\output\tablelog::class, 'get_sql_and_params')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(helper::class, 'init_js')]
+#[\PHPUnit\Framework\Attributes\CoversClass(output\user_button::class)]
+#[\PHPUnit\Framework\Attributes\CoversMethod(output\renderer::class, 'render_user_button')]
 final class report_test extends \advanced_testcase {
 
     /**
@@ -682,6 +685,34 @@ final class report_test extends \advanced_testcase {
         return $table->get_test_results($count);
     }
 
+    /**
+     * Test that the deprecated init_js() still loads the YUI user selector.
+     */
+    public function test_init_js_deprecated(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $PAGE->set_url('/grade/report/history/index.php');
+
+        helper::init_js(2, [3 => 'Student 1']);
+
+        $this->assertDebuggingCalled();
+        $this->assertStringContainsString('moodle-gradereport_history-userselector', $PAGE->requires->get_end_code());
+    }
+
+    /**
+     * Test that the deprecated user button still renders.
+     */
+    public function test_user_button_deprecated(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $PAGE->set_url('/grade/report/history/index.php');
+
+        $button = new output\user_button($PAGE->url, 'Select users', 'get');
+        $html = $PAGE->get_renderer('gradereport_history')->render($button);
+
+        $this->assertDebuggingCalledCount(2);
+        $this->assertStringContainsString('selectusersbutton', $html);
+    }
 }
 
 /**

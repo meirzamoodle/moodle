@@ -4,12 +4,12 @@
     overflow-x: scroll;
 }
 
+/* User Selector, deprecated since Moodle 6.0 MDL-87954 with the moodle-gradereport_history-userselector YUI module. */
 .path-grade-report-history .singlebutton div,
 .path-grade-report-history .singlebutton div input[type="button"] {
     margin: 0;
 }
 
-/* User Selector */
 .yui3-gradereport_history_usp-hidden {
     display: none;
 }

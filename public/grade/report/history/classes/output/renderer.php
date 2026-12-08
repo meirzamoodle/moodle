@@ -44,8 +44,11 @@ class renderer extends \plugin_renderer_base {
      * @param user_button $button instance of  gradereport_history_user_button to render
      *
      * @return string HTML to display
+     * @deprecated since Moodle 6.0 MDL-87954 - render @moodle/lms/gradereport_history/UserSelector instead.
      */
+    #[\core\attribute\deprecated('@moodle/lms/gradereport_history/UserSelector', since: '6.0', mdl: 'MDL-87954')]
     protected function render_user_button(user_button $button) {
+        \core\deprecation::emit_deprecation([$this, __FUNCTION__]);
         $data = $button->export_for_template($this);
         return $this->render_from_template('gradereport_history/user_button', $data);
     }

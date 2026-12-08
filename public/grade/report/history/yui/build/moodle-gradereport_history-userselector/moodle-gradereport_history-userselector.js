@@ -23,11 +23,13 @@ YUI.add('moodle-gradereport_history-userselector', function (Y, NAME) {
  * @copyright  2013 NetSpot Pty Ltd (https://www.netspot.com.au)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @main       moodle-gradereport_history-userselector
+ * @deprecated since Moodle 6.0 MDL-87954 - use the @moodle/lms/gradereport_history/UserSelector React component instead.
  */
 
 /**
  * @module moodle-gradereport_history-userselector
  */
+
 
 var COMPONENT = 'gradereport_history';
 var USP = {

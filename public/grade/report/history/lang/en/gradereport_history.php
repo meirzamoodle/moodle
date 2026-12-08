@@ -47,13 +47,19 @@ $string['loadmoreusers'] = 'Load more users...';
 $string['pluginname'] = 'Grade history';
 $string['preferences'] = 'Grade history preferences';
 $string['privacy:metadata'] = 'The Grade history report only shows data stored in other locations.';
+$string['removeselecteduser'] = 'Remove {$a}';
 $string['revisedonly'] = 'Revised grades only';
 $string['revisedonly_help'] = 'Only show grades which have been revised.
 
 This means only entries which result in the grade changing are listed.';
+$string['searchusersbyname'] = 'Search by Name';
+$string['searchusersbynameand'] = 'Search by Name, {$a}';
 $string['selectuser'] = 'Select user';
 $string['selectusers'] = 'Select users';
-$string['selectedusers'] = 'Selected users';
+$string['showusers'] = 'Show users';
 $string['source'] = 'Source';
 $string['useractivitygrade'] = '{$a} grade';
 $string['useractivityfeedback'] = '{$a} feedback';
+
+// Deprecated since Moodle 6.0.
+$string['selectedusers'] = 'Selected users';

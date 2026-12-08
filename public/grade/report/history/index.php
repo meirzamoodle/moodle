@@ -58,8 +58,7 @@ $itemids = array(0 => get_string('allgradeitems', 'gradereport_history')) + $ite
 
 $output = $PAGE->get_renderer('gradereport_history');
 $graders = \gradereport_history\helper::get_graders($course->id);
-$params = ['course' => $course, 'itemids' => $itemids, 'graders' => $graders,
-        'userbutton' => null, 'userfullnames' => ''];
+$params = ['course' => $course, 'itemids' => $itemids, 'graders' => $graders, 'userselector' => null];
 $mform = new \gradereport_history\filter_form(null, $params);
 $filters = array();
 if ($data = $mform->get_data()) {
@@ -82,21 +81,27 @@ if ($data = $mform->get_data()) {
 
 $table = new \gradereport_history\output\tablelog('gradereport_history', $context, $url, $filters, $download, $page);
 
-$names = array();
-foreach ($table->get_selected_users() as $key => $user) {
-    $names[$key] = fullname($user);
+$selectedusers = [];
+foreach ($table->get_selected_users() as $user) {
+    $selectedusers[] = ['id' => (int) $user->id, 'fullname' => fullname($user)];
 }
-$userfullnames = implode(', ', $names);
 
-// Set up js.
-\gradereport_history\helper::init_js($course->id, $names);
+// Say what the search matches: the name, and the identity fields this user can see.
+$searchfields = array_map(
+    fn(string $field): string => \core_user\fields::get_display_name($field),
+    \core_user\fields::get_identity_fields($context),
+);
+$placeholder = $searchfields
+    ? get_string('searchusersbynameand', 'gradereport_history', implode(get_string('listsep', 'langconfig') . ' ', $searchfields))
+    : get_string('searchusersbyname', 'gradereport_history');
 
-// Now that we have the names, reinitialise the button so its able to control them.
-$button = new \gradereport_history\output\user_button($PAGE->url, get_string('selectusers', 'gradereport_history'), 'get');
-
-$userbutton = $output->render($button);
-$params = ['course' => $course, 'itemids' => $itemids, 'graders' => $graders,
-        'userbutton' => $userbutton, 'userfullnames' => $userfullnames];
+// Now that we have the names, create the selector again so it shows them.
+$userselector = \html_writer::react_component('@moodle/lms/gradereport_history/UserSelector', [
+    'courseid' => (int) $course->id,
+    'selectedusers' => $selectedusers,
+    'placeholder' => $placeholder,
+]);
+$params = ['course' => $course, 'itemids' => $itemids, 'graders' => $graders, 'userselector' => $userselector];
 $mform = new \gradereport_history\filter_form(null, $params);
 $mform->set_data($filters);
 

@@ -4,7 +4,7 @@ Feature: A teacher checks the grade history report in a course
   As a teacher
   I need to check that the history report is correctly displaying changes
 
-  @javascript
+  @javascript @accessibility
   Scenario: Check the history report displays results correctly
     Given the following "courses" exist:
       | fullname | shortname | category | groupmode |
@@ -60,23 +60,22 @@ Feature: A teacher checks the grade history report in a course
       | Student 1          | student1@example.com | apple          | Rewarding assignment         | 60.00          | 80.00         | Teacher 2 |
       | Student 2          | student2@example.com | orange         | The greatest assignment ever | 50.00          | 70.00         | Teacher 2 |
       | Student 2          | student2@example.com | orange         | Rewarding assignment         | 60.00          | 80.00         | Teacher 2 |
-    # Test filtering by student - display of several users.
-    And I press "Select users"
-    And I click on "Student 1" "checkbox"
-    And I click on "Student 2" "checkbox"
-    And I press "Finish selecting users"
-    And I should see "Student 1, Student 2"
+    # The placeholder lists the identity fields the search matches.
+    And the "placeholder" attribute of "Select users" "combobox" should contain "Search by Name, Email address, Favourite food"
+    # Test searching for and selecting several students.
+    And I click on "Select users" "combobox"
+    And I type "Student 2"
+    And I should see "Student 2" in the ".mds-combobox__listbox" "css_element"
+    And I should not see "Student 1" in the ".mds-combobox__listbox" "css_element"
+    And the page should meet accessibility standards with "wcag131, wcag141, wcag412, wcag22aa" extra tests
+    And I click on "Student 2" "text" in the ".mds-combobox__listbox" "css_element"
+    And I type "Student 1"
+    And I click on "Student 1" "text" in the ".mds-combobox__listbox" "css_element"
     And I press "Submit"
-    And I should see "Student 1, Student 2"
-    # Test filtering by student.
-    And I press "Select users"
-    And I set the field with xpath "//form/input[@class='usp-search-field']" to "Student 2"
-    And I click on "Search" "button" in the "Select users" "dialogue"
-    And I should see "Student 2" in the "Select users" "dialogue"
-    And I should not see "Student 1" in the "Select users" "dialogue"
+    And I should see "Student 1" in the ".mds-combobox__field" "css_element"
+    And I should see "Student 2" in the ".mds-combobox__field" "css_element"
     # Deselect.
-    And I click on "Student 2" "checkbox"
-    And I press "Finish selecting users"
+    And I click on "Remove Student 2" "button"
     And I press "Submit"
     And the following should exist in the "gradereport_history" table:
       | First name         | Grade item                    | Original grade | Revised grade | Grader    |
