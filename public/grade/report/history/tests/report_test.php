@@ -26,6 +26,12 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversMethod(\gradereport_history\output\tablelog::class, 'get_sql_and_params')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(helper::class, 'init_js')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(helper::class, 'get_users')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(helper::class, 'get_users_by_id')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(helper::class, 'export_users')]
+#[\PHPUnit\Framework\Attributes\CoversClass(output\user_button::class)]
+#[\PHPUnit\Framework\Attributes\CoversMethod(output\renderer::class, 'render_user_button')]
 final class report_test extends \advanced_testcase {
 
     /**
@@ -239,11 +245,32 @@ final class report_test extends \advanced_testcase {
         $users = \gradereport_history\helper::get_users($c1ctx, '', 1, 2);
         $this->assertCount(1, $users);
         $this->assertArrayHasKey($u2->id, $users);
+        $users = \gradereport_history\helper::get_users_by_id($c1ctx, [$u1->id, $u4->id]);
+        $this->assertEquals([$u1->id], array_keys($users));
+        $this->assertEmpty(\gradereport_history\helper::get_users_by_id($c1ctx, []));
 
         // Checking the count of users.
         $this->assertEquals(3, \gradereport_history\helper::get_users_count($c1ctx));
         $this->assertEquals(1, \gradereport_history\helper::get_users_count($c2ctx));
         $this->assertEquals(1, \gradereport_history\helper::get_users_count($c1ctx, 'c'));
+    }
+
+    /**
+     * Test that a null search still means "no search", as it did before the SQL builder was typed.
+     */
+    public function test_get_users_null_search(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $user = $generator->create_user();
+        $course = $generator->create_course();
+        $context = \context_course::instance($course->id);
+        $assign = $generator->create_module('assign', ['course' => $course]);
+        $gi = \grade_item::fetch(['iteminstance' => $assign->id, 'itemtype' => 'mod', 'itemmodule' => 'assign']);
+        $this->create_grade_history(['itemid' => $gi->id, 'userid' => $user->id]);
+
+        // Before the private builder was added, null was treated the same as an empty search.
+        $this->assertEquals(array_keys(helper::get_users($context, '')), array_keys(helper::get_users($context, null)));
+        $this->assertEquals(helper::get_users_count($context, ''), helper::get_users_count($context, null));
     }
 
     /**
@@ -682,6 +709,60 @@ final class report_test extends \advanced_testcase {
         return $table->get_test_results($count);
     }
 
+    /**
+     * Test the user details the user selector is given.
+     */
+    public function test_export_users(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $generator->create_custom_profile_field(['datatype' => 'text', 'shortname' => 'food', 'name' => 'Favourite food']);
+        set_config('showuseridentity', 'email,country,profile_field_food');
+        $user = $generator->create_user(['firstname' => 'Eric', 'lastname' => 'Cartman', 'email' => 'eric@example.com',
+            'country' => 'NZ', 'profile_field_food' => 'Cheesy poofs']);
+        $course = $generator->create_course();
+        $context = \context_course::instance($course->id);
+        $assign = $generator->create_module('assign', ['course' => $course]);
+        $gi = \grade_item::fetch(['iteminstance' => $assign->id, 'itemtype' => 'mod', 'itemmodule' => 'assign']);
+        $this->create_grade_history(['itemid' => $gi->id, 'userid' => $user->id]);
+
+        $exported = helper::export_users($context, helper::get_users($context));
+
+        $this->assertEquals([$user->id], array_keys($exported));
+        $this->assertSame($user->id, (string) $exported[$user->id]->userid);
+        $this->assertSame('Eric Cartman', $exported[$user->id]->fullname);
+        $this->assertSame('eric@example.com, New Zealand, Cheesy poofs', $exported[$user->id]->extrafields);
+        $this->assertStringEndsWith('/u/f2', $exported[$user->id]->profileimageurl);
+    }
+
+    /**
+     * Test that the deprecated init_js() still loads the YUI user selector.
+     */
+    public function test_init_js_deprecated(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $PAGE->set_url('/grade/report/history/index.php');
+
+        helper::init_js(2, [3 => 'Student 1']);
+
+        $this->assertDebuggingCalled();
+        $this->assertStringContainsString('moodle-gradereport_history-userselector', $PAGE->requires->get_end_code());
+    }
+
+    /**
+     * Test that the deprecated user button still renders.
+     */
+    public function test_user_button_deprecated(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $PAGE->set_url('/grade/report/history/index.php');
+
+        $button = new output\user_button($PAGE->url, 'Select users', 'get');
+        $html = $PAGE->get_renderer('gradereport_history')->render($button);
+
+        $this->assertDebuggingCalledCount(2);
+        $this->assertStringContainsString('selectusersbutton', $html);
+    }
 }
 
 /**

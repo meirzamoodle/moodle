@@ -43,9 +43,14 @@ class helper {
      * @param array $currentusers List of currently selected users.
      *
      * @return output\user_button the user select button.
+     * @deprecated since Moodle 6.0 MDL-87954 - render @moodle/lms/gradereport_history/UserSelector instead.
+     * @todo MDL-91009 Final deprecation in Moodle 7.0.
      */
+    #[\core\attribute\deprecated('@moodle/lms/gradereport_history/UserSelector', since: '6.0', mdl: 'MDL-87954')]
     public static function init_js($courseid, ?array $currentusers = null) {
         global $PAGE;
+
+        \core\deprecation::emit_deprecation([self::class, __FUNCTION__]);
 
         // Load the strings for js.
         $PAGE->requires->strings_for_js(array(
@@ -103,6 +108,54 @@ class helper {
     }
 
     /**
+     * Retrieve the given users, keeping only those with a grade history in this course.
+     *
+     * @param \context $context Context of the page where the results would be shown.
+     * @param int[] $userids The users to get.
+     * @return \stdClass[] The users, keyed by id, with the same fields as {@see get_users()}.
+     */
+    public static function get_users_by_id(\context $context, array $userids): array {
+        global $DB;
+
+        [$sql, $params] = self::build_users_sql_and_params($context, '', false, $userids);
+        return $DB->get_records_sql($sql, $params);
+    }
+
+    /**
+     * Get the details the user selector shows for each user.
+     *
+     * @param \context $context Context of the page where the users would be shown.
+     * @param \stdClass[] $users Users from {@see get_users()} or {@see get_users_by_id()}.
+     * @return \stdClass[] Each user's id, full name, picture URL and identity fields, keyed by user id.
+     */
+    public static function export_users(\context $context, array $users): array {
+        global $PAGE;
+
+        $extrafields = \core_user\fields::for_identity($context)->get_required_fields([\core_user\fields::PURPOSE_IDENTITY]);
+        $exported = [];
+        foreach ($users as $user) {
+            $fieldvalues = [];
+            foreach ($extrafields as $field) {
+                if ($user->{$field}) {
+                    $fieldcontent = $user->{$field};
+                    if ($field === 'country') {
+                        $countries = get_string_manager()->get_list_of_countries();
+                        $fieldcontent = $countries[$fieldcontent] ?? $fieldcontent;
+                    }
+                    $fieldvalues[] = $fieldcontent;
+                }
+            }
+            $exported[$user->id] = (object) [
+                'userid' => (int) $user->id,
+                'fullname' => fullname($user),
+                'profileimageurl' => (new \user_picture($user))->get_url($PAGE)->out(false),
+                'extrafields' => implode(', ', $fieldvalues),
+            ];
+        }
+        return $exported;
+    }
+
+    /**
      * Get total number of users present for the given search criteria.
      *
      * @param \context $context Context of the page where the results would be shown.
@@ -128,6 +181,20 @@ class helper {
      * @return array sql and params list
      */
     protected static function get_users_sql_and_params($context, $search = '', $count = false) {
+        // The parameters are untyped here, so a null search or count still means none, as it always has.
+        return self::build_users_sql_and_params($context, $search, (bool) $count, null);
+    }
+
+    /**
+     * Get sql and params to use to get list of users, optionally only some of them.
+     *
+     * @param \context $context Context of the page where the results would be shown.
+     * @param string|null $search the text to search for (empty string or null = find all).
+     * @param bool $count setting this to true, returns an sql to get count only instead of the complete data records.
+     * @param int[]|null $userids Only these users, or null for any user.
+     * @return array sql and params list
+     */
+    private static function build_users_sql_and_params(\context $context, ?string $search, bool $count, ?array $userids): array {
         global $DB, $USER;
         $userfieldsapi = \core_user\fields::for_identity($context)->with_userpic()->including('username');
         $userfieldssql = $userfieldsapi->get_sql('u', true, '', '', false);
@@ -142,6 +209,12 @@ class helper {
             $filtersql .= ' AND ';
         } else {
             $filtersql = '';
+        }
+        if ($userids !== null) {
+            // An empty list matches nobody.
+            [$useridsql, $useridparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'uid', true, 0);
+            $filtersql .= "u.id $useridsql AND ";
+            $params = array_merge($params, $useridparams);
         }
 
         $userfieldjoinssql = $userfieldssql->joins;

@@ -1,0 +1,13 @@
+issueNumber: MDL-87954
+notes:
+  gradereport_history:
+    - type: deprecated
+      message: >-
+        The user selector button and its dialogue have been deprecated: the
+        `moodle-gradereport_history-userselector` YUI module, the
+        `gradereport_history\output\user_button` class, the
+        `gradereport_history/user_button` template,
+        `gradereport_history\helper::init_js()` and
+        `gradereport_history\output\renderer::render_user_button()`. Render the
+        `@moodle/lms/gradereport_history/UserSelector` React component with
+        `html_writer::react_component()` instead.
