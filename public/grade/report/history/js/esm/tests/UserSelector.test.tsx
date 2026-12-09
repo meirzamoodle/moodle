@@ -140,7 +140,7 @@ const renderSelector = async (selectedusers: User[] = []) => {
         render(
             <form>
                 <input type='hidden' name='userids' defaultValue={selectedusers.map(({userid}) => userid).join(',')} />
-                <UserSelector courseid={2} selectedusers={selectedusers} placeholder='Search by Name' />
+                <UserSelector courseid={2} selectedusers={selectedusers} placeholder='Search by name' />
             </form>,
         );
     });

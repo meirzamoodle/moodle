@@ -52,8 +52,8 @@ $string['revisedonly'] = 'Revised grades only';
 $string['revisedonly_help'] = 'Only show grades which have been revised.
 
 This means only entries which result in the grade changing are listed.';
-$string['searchusersbyname'] = 'Search by Name';
-$string['searchusersbynameand'] = 'Search by Name, {$a}';
+$string['searchusersbyname'] = 'Search by name';
+$string['searchusersbynameand'] = 'Search by name, {$a}';
 $string['selectuser'] = 'Select user';
 $string['selectusers'] = 'Select users';
 $string['showusers'] = 'Show users';

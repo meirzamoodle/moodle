@@ -61,7 +61,7 @@ Feature: A teacher checks the grade history report in a course
       | Student 2          | student2@example.com | orange         | The greatest assignment ever | 50.00          | 70.00         | Teacher 2 |
       | Student 2          | student2@example.com | orange         | Rewarding assignment         | 60.00          | 80.00         | Teacher 2 |
     # The placeholder lists the identity fields the search matches.
-    And the "placeholder" attribute of "Select users" "combobox" should contain "Search by Name, Email address, Favourite food"
+    And the "placeholder" attribute of "Select users" "combobox" should contain "Search by name, Email address, Favourite food"
     # Test searching for and selecting several students.
     And I click on "Select users" "combobox"
     And I type "Student 2"
