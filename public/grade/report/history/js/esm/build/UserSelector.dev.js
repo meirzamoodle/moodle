@@ -27,16 +27,29 @@ const toOption = /* @__PURE__ */ __name((user) => ({
 }), "toOption");
 const fill = /* @__PURE__ */ __name((template, value) => template.replaceAll("{$a}", () => String(value)), "fill");
 function UserSelector({ courseid, selectedusers, placeholder }) {
-  const label = use(getString("selectusers", "gradereport_history"));
-  const showusers = use(getString("showusers", "gradereport_history"));
-  const removeuser = use(getString("removeselecteduser", "gradereport_history"));
-  const foundoneuser = use(getString("foundoneuser", "gradereport_history"));
-  const foundnusers = use(getString("foundnusers", "gradereport_history"));
-  const errajaxsearch = use(getString("errajaxsearch", "gradereport_history"));
-  const clearall = use(getString("clearall"));
-  const loadinglabel = use(getString("loading"));
-  const noresults = use(getString("noresults"));
-  const nomatchingusers = use(getString("nomatchingusers"));
+  const [
+    label,
+    showusers,
+    removeuser,
+    foundoneuser,
+    foundnusers,
+    errajaxsearch,
+    clearall,
+    loadinglabel,
+    noresults,
+    nomatchingusers
+  ] = [
+    getString("selectusers", "gradereport_history"),
+    getString("showusers", "gradereport_history"),
+    getString("removeselecteduser", "gradereport_history"),
+    getString("foundoneuser", "gradereport_history"),
+    getString("foundnusers", "gradereport_history"),
+    getString("errajaxsearch", "gradereport_history"),
+    getString("clearall"),
+    getString("loading"),
+    getString("noresults"),
+    getString("nomatchingusers")
+  ].map((promise) => use(promise));
   const input = useRef(null);
   const [search, setSearch] = useState("");
   const [found, setFound] = useState({ search: null, options: [], failed: false });
@@ -104,7 +117,7 @@ function UserSelector({ courseid, selectedusers, placeholder }) {
     false,
     {
       fileName: "public/grade/report/history/js/esm/src/UserSelector.tsx",
-      lineNumber: 140,
+      lineNumber: 145,
       columnNumber: 9
     },
     this

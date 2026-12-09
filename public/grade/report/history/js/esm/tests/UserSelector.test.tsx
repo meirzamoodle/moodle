@@ -21,6 +21,7 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {getRequestedStrings} from '@moodle/lms/core/stringUtils';
 import UserSelector from '../src/UserSelector';
 
 type Option = {value: string; label: string; email?: string; avatar?: {imageSrc?: string}};
@@ -175,6 +176,30 @@ beforeEach(() => {
 });
 
 describe('gradereport_history/UserSelector', () => {
+    it('requests all of its strings at once', async () => {
+        const strings = [
+            ['selectusers', 'gradereport_history'],
+            ['showusers', 'gradereport_history'],
+            ['removeselecteduser', 'gradereport_history'],
+            ['foundoneuser', 'gradereport_history'],
+            ['foundnusers', 'gradereport_history'],
+            ['errajaxsearch', 'gradereport_history'],
+            ['clearall', 'core'],
+            ['loading', 'core'],
+            ['noresults', 'core'],
+            ['nomatchingusers', 'core'],
+        ];
+        // No string ever arrives, so a component that waits for each before asking for the next asks for one.
+        strings.forEach(([identifier, component]) => {
+            mockPendingString(identifier, component);
+        });
+
+        await renderSelector();
+
+        const requested = jest.mocked(getRequestedStrings).mock.calls.flat(2).map(({key, component}) => [key, component]);
+        expect(requested).toEqual(expect.arrayContaining(strings));
+    });
+
     it('offers the users with grade history', async () => {
         await renderSelector();
 
