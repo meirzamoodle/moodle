@@ -81,10 +81,11 @@ if ($data = $mform->get_data()) {
 
 $table = new \gradereport_history\output\tablelog('gradereport_history', $context, $url, $filters, $download, $page);
 
-$selectedusers = [];
-foreach ($table->get_selected_users() as $user) {
-    $selectedusers[] = ['id' => (int) $user->id, 'fullname' => fullname($user)];
-}
+// Load the selected users the way the search does, so their tags have the same picture and identity fields.
+$selectedusers = \gradereport_history\helper::export_users(
+    $context,
+    \gradereport_history\helper::get_users($context, '', 0, 0, array_keys($table->get_selected_users())),
+);
 
 // Say what the search matches: the name, and the identity fields this user can see.
 $searchfields = array_map(
@@ -98,7 +99,7 @@ $placeholder = $searchfields
 // Now that we have the names, create the selector again so it shows them.
 $userselector = \html_writer::react_component('@moodle/lms/gradereport_history/UserSelector', [
     'courseid' => (int) $course->id,
-    'selectedusers' => $selectedusers,
+    'selectedusers' => array_values($selectedusers),
     'placeholder' => $placeholder,
 ]);
 $params = ['course' => $course, 'itemids' => $itemids, 'graders' => $graders, 'userselector' => $userselector];

@@ -71,7 +71,9 @@ jest.mock('@moodlehq/design-system', () => {
                 <div>
                     {chosen.map(option => (
                         <span key={option.value}>
+                            <img src={option.avatar?.imageSrc} alt='' />
                             {option.label}
+                            <span>{option.email}</span>
                             <button
                                 type='button'
                                 aria-label={props.removeLabel(option.label)}
@@ -133,11 +135,11 @@ let results: Record<string, User[]>;
  *
  * @param selectedusers The users already selected.
  */
-const renderSelector = async (selectedusers: Array<{id: number; fullname: string}> = []) => {
+const renderSelector = async (selectedusers: User[] = []) => {
     await act(async () => {
         render(
             <form>
-                <input type='hidden' name='userids' defaultValue={selectedusers.map(({id}) => id).join(',')} />
+                <input type='hidden' name='userids' defaultValue={selectedusers.map(({userid}) => userid).join(',')} />
                 <UserSelector courseid={2} selectedusers={selectedusers} placeholder='Search by Name' />
             </form>,
         );
@@ -249,7 +251,7 @@ describe('gradereport_history/UserSelector', () => {
     });
 
     it('shows the users already selected, and lets them be removed', async () => {
-        await renderSelector([{id: 1, fullname: 'Student 1'}]);
+        await renderSelector([user(1)]);
         await screen.findByRole('option', {name: /Student 2/u});
         expect(screen.queryByRole('option', {name: /Student 1/u})).not.toBeInTheDocument();
 
@@ -257,6 +259,15 @@ describe('gradereport_history/UserSelector', () => {
 
         expect(userids()).toBe('');
         expect(await screen.findByRole('option', {name: /Student 1/u})).toBeInTheDocument();
+    });
+
+    it('shows the picture and identity of a selected user that the search does not list', async () => {
+        await renderSelector([user(30)]);
+        await screen.findByRole('option', {name: /Student 1/u});
+
+        const tag = screen.getByRole('button', {name: 'Remove Student 30'}).parentElement!;
+        expect(tag).toHaveTextContent('s30@example.com');
+        expect(tag.querySelector('img')).toHaveAttribute('src', 'https://example.com/pic/30');
     });
 
     it('announces an error when the users cannot be loaded', async () => {

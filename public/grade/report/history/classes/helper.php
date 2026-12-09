@@ -93,17 +93,52 @@ class helper {
      * @param string $search the text to search for (empty string = find all).
      * @param int $page page number, defaults to 0.
      * @param int $perpage Number of entries to display per page, defaults to 0.
+     * @param int[]|null $userids Only these users, or null for any user.
      *
      * @return array list of users.
      */
-    public static function get_users($context, $search = '', $page = 0, $perpage = 25) {
+    public static function get_users($context, $search = '', $page = 0, $perpage = 25, ?array $userids = null) {
         global $DB;
 
-        list($sql, $params) = self::get_users_sql_and_params($context, $search);
+        list($sql, $params) = self::get_users_sql_and_params($context, $search, false, $userids);
         $limitfrom = $page * $perpage;
         $limitto = $limitfrom + $perpage;
         $users = $DB->get_records_sql($sql, $params, $limitfrom, $limitto);
         return $users;
+    }
+
+    /**
+     * Get the details the user selector shows for each user.
+     *
+     * @param \context $context Context of the page where the users would be shown.
+     * @param \stdClass[] $users Users from {@see get_users()}.
+     * @return \stdClass[] Each user's id, full name, picture URL and identity fields, keyed by user id.
+     */
+    public static function export_users(\context $context, array $users): array {
+        global $PAGE;
+
+        $extrafields = \core_user\fields::for_identity($context)->get_required_fields([\core_user\fields::PURPOSE_IDENTITY]);
+        $exported = [];
+        foreach ($users as $user) {
+            $fieldvalues = [];
+            foreach ($extrafields as $field) {
+                if ($user->{$field}) {
+                    $fieldcontent = $user->{$field};
+                    if ($field === 'country') {
+                        $countries = get_string_manager()->get_list_of_countries();
+                        $fieldcontent = $countries[$fieldcontent] ?? $fieldcontent;
+                    }
+                    $fieldvalues[] = $fieldcontent;
+                }
+            }
+            $exported[$user->id] = (object) [
+                'userid' => (int) $user->id,
+                'fullname' => fullname($user),
+                'profileimageurl' => (new \user_picture($user))->get_url($PAGE)->out(false),
+                'extrafields' => implode(', ', $fieldvalues),
+            ];
+        }
+        return $exported;
     }
 
     /**
@@ -128,10 +163,11 @@ class helper {
      * @param \context $context Context of the page where the results would be shown.
      * @param string $search the text to search for (empty string = find all).
      * @param bool $count setting this to true, returns an sql to get count only instead of the complete data records.
+     * @param int[]|null $userids Only these users, or null for any user.
      *
      * @return array sql and params list
      */
-    protected static function get_users_sql_and_params($context, $search = '', $count = false) {
+    protected static function get_users_sql_and_params($context, $search = '', $count = false, ?array $userids = null) {
         global $DB, $USER;
         $userfieldsapi = \core_user\fields::for_identity($context)->with_userpic()->including('username');
         $userfieldssql = $userfieldsapi->get_sql('u', true, '', '', false);
@@ -146,6 +182,12 @@ class helper {
             $filtersql .= ' AND ';
         } else {
             $filtersql = '';
+        }
+        if ($userids !== null) {
+            // An empty list matches nobody.
+            [$useridsql, $useridparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'uid', true, 0);
+            $filtersql .= "u.id $useridsql AND ";
+            $params = array_merge($params, $useridparams);
         }
 
         $userfieldjoinssql = $userfieldssql->joins;

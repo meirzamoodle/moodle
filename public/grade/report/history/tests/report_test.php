@@ -27,6 +27,8 @@ defined('MOODLE_INTERNAL') || die();
  */
 #[\PHPUnit\Framework\Attributes\CoversMethod(\gradereport_history\output\tablelog::class, 'get_sql_and_params')]
 #[\PHPUnit\Framework\Attributes\CoversMethod(helper::class, 'init_js')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(helper::class, 'get_users')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(helper::class, 'export_users')]
 #[\PHPUnit\Framework\Attributes\CoversClass(output\user_button::class)]
 #[\PHPUnit\Framework\Attributes\CoversMethod(output\renderer::class, 'render_user_button')]
 final class report_test extends \advanced_testcase {
@@ -242,6 +244,9 @@ final class report_test extends \advanced_testcase {
         $users = \gradereport_history\helper::get_users($c1ctx, '', 1, 2);
         $this->assertCount(1, $users);
         $this->assertArrayHasKey($u2->id, $users);
+        $users = \gradereport_history\helper::get_users($c1ctx, '', 0, 0, [$u1->id, $u4->id]);
+        $this->assertEquals([$u1->id], array_keys($users));
+        $this->assertEmpty(\gradereport_history\helper::get_users($c1ctx, '', 0, 0, []));
 
         // Checking the count of users.
         $this->assertEquals(3, \gradereport_history\helper::get_users_count($c1ctx));
@@ -683,6 +688,32 @@ final class report_test extends \advanced_testcase {
     protected function get_tablelog_results($coursecontext, $filters = array(), $count = false) {
         $table = new gradereport_history_tests_tablelog('something', $coursecontext, new \moodle_url(''), $filters);
         return $table->get_test_results($count);
+    }
+
+    /**
+     * Test the user details the user selector is given.
+     */
+    public function test_export_users(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $generator->create_custom_profile_field(['datatype' => 'text', 'shortname' => 'food', 'name' => 'Favourite food']);
+        set_config('showuseridentity', 'email,country,profile_field_food');
+        $user = $generator->create_user(['firstname' => 'Eric', 'lastname' => 'Cartman', 'email' => 'eric@example.com',
+            'country' => 'NZ', 'profile_field_food' => 'Cheesy poofs']);
+        $course = $generator->create_course();
+        $context = \context_course::instance($course->id);
+        $assign = $generator->create_module('assign', ['course' => $course]);
+        $gi = \grade_item::fetch(['iteminstance' => $assign->id, 'itemtype' => 'mod', 'itemmodule' => 'assign']);
+        $this->create_grade_history(['itemid' => $gi->id, 'userid' => $user->id]);
+
+        $exported = helper::export_users($context, helper::get_users($context));
+
+        $this->assertEquals([$user->id], array_keys($exported));
+        $this->assertSame($user->id, (string) $exported[$user->id]->userid);
+        $this->assertSame('Eric Cartman', $exported[$user->id]->fullname);
+        $this->assertSame('eric@example.com, New Zealand, Cheesy poofs', $exported[$user->id]->extrafields);
+        $this->assertStringEndsWith('/u/f2', $exported[$user->id]->profileimageurl);
     }
 
     /**

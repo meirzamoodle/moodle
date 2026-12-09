@@ -53,10 +53,7 @@ function UserSelector({ courseid, selectedusers, placeholder }) {
   const input = useRef(null);
   const [search, setSearch] = useState("");
   const [found, setFound] = useState({ search: null, options: [], failed: false });
-  const [selected, setSelected] = useState(() => selectedusers.map(({ id, fullname }) => ({
-    value: String(id),
-    label: fullname
-  })));
+  const [selected, setSelected] = useState(() => selectedusers.map((user) => toOption(user)));
   useEffect(() => {
     let cancelled = false;
     const pending = new Pending("gradereport_history/UserSelector:search");
@@ -117,7 +114,7 @@ function UserSelector({ courseid, selectedusers, placeholder }) {
     false,
     {
       fileName: "public/grade/report/history/js/esm/src/UserSelector.tsx",
-      lineNumber: 145,
+      lineNumber: 142,
       columnNumber: 9
     },
     this

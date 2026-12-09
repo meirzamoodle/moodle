@@ -34,8 +34,8 @@ import {getString} from '@moodle/lms/core/stringUtils';
 
 export type UserSelectorProps = {
     courseid: number;
-    /** The users already selected in the filter form. */
-    selectedusers: Array<{id: number; fullname: string}>;
+    /** The users already selected in the filter form, in the shape users_ajax.php returns them. */
+    selectedusers: User[];
     /** Says what the search matches. */
     placeholder: string;
 };
@@ -103,10 +103,7 @@ export default function UserSelector({courseid, selectedusers, placeholder}: Use
     // The latest search results, and the search they are for.
     const [found, setFound] = useState<Found>({search: null, options: [], failed: false});
     // The options for the chosen users, so their tags keep a name when a search no longer lists them.
-    const [selected, setSelected] = useState<Option[]>(() => selectedusers.map(({id, fullname}) => ({
-        value: String(id),
-        label: fullname,
-    })));
+    const [selected, setSelected] = useState<Option[]>(() => selectedusers.map(user => toOption(user)));
 
     useEffect(() => {
         let cancelled = false;

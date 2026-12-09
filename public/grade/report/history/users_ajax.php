@@ -51,29 +51,11 @@ $users = \gradereport_history\helper::get_users($context, $search, $page, 25);
 $outcome->response = array('users' => array());
 $outcome->response['totalusers'] = \gradereport_history\helper::get_users_count($context, $search);;
 
-$userfieldsapi = \core_user\fields::for_identity($context)->with_userpic();
-$extrafields = $userfieldsapi->get_required_fields([\core_user\fields::PURPOSE_IDENTITY]);
 $useroptions = array('link' => false, 'visibletoscreenreaders' => false);
 
-// Format the user record.
-foreach ($users as $user) {
-    $newuser = new stdClass();
-    $newuser->userid = (int) $user->id;
-    $newuser->picture = $OUTPUT->user_picture($user, $useroptions);
-    $newuser->profileimageurl = (new user_picture($user))->get_url($PAGE)->out(false);
-    $newuser->fullname = fullname($user);
-    $fieldvalues = [];
-    foreach ($extrafields as $field) {
-        if ($user->{$field}) {
-            $fieldcontent = $user->{$field};
-            if ($field === 'country') {
-                $countries = get_string_manager()->get_list_of_countries();
-                $fieldcontent = $countries[$fieldcontent] ?? $fieldcontent;
-            }
-            $fieldvalues[] = $fieldcontent;
-        }
-    }
-    $newuser->extrafields = implode(', ', $fieldvalues);
+foreach (\gradereport_history\helper::export_users($context, $users) as $userid => $newuser) {
+    // The picture is only used by the deprecated YUI user selector.
+    $newuser->picture = $OUTPUT->user_picture($users[$userid], $useroptions);
     $outcome->response['users'][] = $newuser;
 }
 
