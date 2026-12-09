@@ -74,6 +74,8 @@ Feature: A teacher checks the grade history report in a course
     And I press "Submit"
     And I should see "Student 1" in the ".mds-combobox__field" "css_element"
     And I should see "Student 2" in the ".mds-combobox__field" "css_element"
+    # Nothing has been searched since the page loaded, so the identity fields come with the selected users.
+    And I should see "student1@example.com" in the ".mds-combobox__field" "css_element"
     # Deselect.
     And I click on "Remove Student 2" "button"
     And I press "Submit"

@@ -99,13 +99,18 @@ export default function UserSelector({courseid, selectedusers, placeholder}: Use
     ].map(promise => use(promise));
 
     const input = useRef<HTMLInputElement>(null);
-    const [search, setSearch] = useState('');
+    // Null until the field first gets focus, so the page doesn't wait on a search nobody has asked for yet.
+    const [search, setSearch] = useState<string | null>(null);
     // The latest search results, and the search they are for.
     const [found, setFound] = useState<Found>({search: null, options: [], failed: false});
     // The options for the chosen users, so their tags keep a name when a search no longer lists them.
     const [selected, setSelected] = useState<Option[]>(() => selectedusers.map(user => toOption(user)));
 
     useEffect(() => {
+        if (search === null) {
+            return;
+        }
+
         let cancelled = false;
         const pending = new Pending('gradereport_history/UserSelector:search');
         const timer = setTimeout(() => {
@@ -165,6 +170,9 @@ export default function UserSelector({courseid, selectedusers, placeholder}: Use
             }}
             resultsAnnouncement={(count: number) => count === 1 ? foundoneuser : fill(foundnusers, count)}
             onInputChange={setSearch}
+            onFocus={() => {
+                setSearch(current => current ?? '');
+            }}
             onValueChange={changeValue}
         />
     );

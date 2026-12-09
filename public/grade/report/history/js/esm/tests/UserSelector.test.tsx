@@ -39,6 +39,7 @@ type ComboboxProps = {
     loadingLabel: string;
     noResultsLabel: (input: string) => string;
     resultsAnnouncement: (count: number) => string;
+    onFocus: () => void;
 };
 
 // The design system can't be loaded by Jest (MDL-90797), so this stands in for its Combobox:
@@ -88,6 +89,7 @@ jest.mock('@moodlehq/design-system', () => {
                         role='combobox'
                         aria-label={props.label}
                         value={input}
+                        onFocus={props.onFocus}
                         onChange={event => {
                             type(event.target.value);
                         }}
@@ -146,6 +148,11 @@ const renderSelector = async (selectedusers: User[] = []) => {
     });
 };
 
+/** Move focus to the field, which starts the first search. */
+const focusSelector = () => {
+    fireEvent.focus(screen.getByRole('combobox', {name: 'Select users'}));
+};
+
 const userids = () => document.querySelector<HTMLInputElement>('input[name="userids"]')!.value;
 
 beforeEach(() => {
@@ -202,8 +209,22 @@ describe('gradereport_history/UserSelector', () => {
         expect(requested).toEqual(expect.arrayContaining(strings));
     });
 
+    it('waits for the field to get focus before searching', async () => {
+        await renderSelector();
+        // Give a search started on load time to be sent.
+        await act(async () => new Promise(resolve => {
+            setTimeout(resolve, 50);
+        }));
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        focusSelector();
+
+        expect(await screen.findByRole('option', {name: /Student 1/u})).toBeInTheDocument();
+    });
+
     it('offers the users with grade history', async () => {
         await renderSelector();
+        focusSelector();
 
         const option = await screen.findByRole('option', {name: /Student 1/u});
         expect(option).toHaveTextContent('s1@example.com');
@@ -219,6 +240,7 @@ describe('gradereport_history/UserSelector', () => {
     it('searches for users on the server as the user types', async () => {
         results['Student 2'] = [user(2)];
         await renderSelector();
+        focusSelector();
         await screen.findByRole('option', {name: /Student 1/u});
 
         fireEvent.change(screen.getByRole('combobox', {name: 'Select users'}), {target: {value: 'Student 2'}});
@@ -233,6 +255,7 @@ describe('gradereport_history/UserSelector', () => {
     it('says when no users match the search', async () => {
         results.zzz = [];
         await renderSelector();
+        focusSelector();
         await screen.findByRole('option', {name: /Student 1/u});
 
         fireEvent.change(screen.getByRole('combobox', {name: 'Select users'}), {target: {value: 'zzz'}});
@@ -242,6 +265,7 @@ describe('gradereport_history/UserSelector', () => {
 
     it('writes the chosen users to the filter form', async () => {
         await renderSelector();
+        focusSelector();
 
         fireEvent.click(await screen.findByRole('option', {name: /Student 2/u}));
         fireEvent.click(await screen.findByRole('option', {name: /Student 1/u}));
@@ -252,6 +276,7 @@ describe('gradereport_history/UserSelector', () => {
 
     it('shows the users already selected, and lets them be removed', async () => {
         await renderSelector([user(1)]);
+        focusSelector();
         await screen.findByRole('option', {name: /Student 2/u});
         expect(screen.queryByRole('option', {name: /Student 1/u})).not.toBeInTheDocument();
 
@@ -263,7 +288,6 @@ describe('gradereport_history/UserSelector', () => {
 
     it('shows the picture and identity of a selected user that the search does not list', async () => {
         await renderSelector([user(30)]);
-        await screen.findByRole('option', {name: /Student 1/u});
 
         const tag = screen.getByRole('button', {name: 'Remove Student 30'}).parentElement!;
         expect(tag).toHaveTextContent('s30@example.com');
@@ -273,6 +297,7 @@ describe('gradereport_history/UserSelector', () => {
     it('announces an error when the users cannot be loaded', async () => {
         results = {};
         await renderSelector();
+        focusSelector();
 
         await waitFor(() => {
             expect(screen.getByRole('status')).toHaveTextContent('Error when searching users');
