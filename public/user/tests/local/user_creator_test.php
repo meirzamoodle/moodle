@@ -151,6 +151,7 @@ final class user_creator_test extends \advanced_testcase {
             'department' => 'Engineering',
             'address' => '1 Main Street',
             'description' => 'Hello',
+            'descriptionFormat' => (int) FORMAT_PLAIN,
             'phone' => '0123',
             'mobilePhone' => '0456',
         ]);
@@ -175,13 +176,14 @@ final class user_creator_test extends \advanced_testcase {
             'department' => 'Engineering',
             'address' => '1 Main Street',
             'description' => 'Hello',
+            'descriptionformat' => FORMAT_PLAIN,
             'phone1' => '0123',
             'phone2' => '0456',
         ], (array) $DB->get_record('user', ['id' => $receipt['id']], implode(',', [
             'idnumber', 'firstnamephonetic', 'lastnamephonetic', 'middlename', 'alternatename', 'mailformat',
             'maildisplay', 'lang', 'calendartype', 'confirmed',
             'suspended', 'imagealt', 'timezone', 'city', 'country', 'institution', 'department', 'address', 'description',
-            'phone1', 'phone2',
+            'descriptionformat', 'phone1', 'phone2',
         ])));
     }
 
@@ -346,6 +348,7 @@ final class user_creator_test extends \advanced_testcase {
             '#/authenticationMethod:invalidvalue',
             '#/timeZonePreference:invalidvalue',
             '#/country:invalidvalue',
+            '#/descriptionFormat:invalidvalue',
         ], $this->get_problems([
             'mailFormat' => 2,
             'mailDisplay' => 3,
@@ -355,6 +358,7 @@ final class user_creator_test extends \advanced_testcase {
             'authenticationMethod' => 'mnet',
             'timeZonePreference' => '99',
             'country' => 'ZZ',
+            'descriptionFormat' => 3,
         ] + self::REQUEST));
         $this->assertFalse($DB->record_exists('user', ['username' => 'alice']));
     }

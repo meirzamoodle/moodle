@@ -43,6 +43,7 @@ class user_creation extends schema_object implements referenced_object {
         'confirmed' => true,
         'suspended' => false,
         'timeZonePreference' => null,
+        'descriptionFormat' => 1,
         'generatePassword' => false,
     ];
 
@@ -72,6 +73,7 @@ class user_creation extends schema_object implements referenced_object {
         'department' => 'department',
         'address' => 'address',
         'description' => 'description',
+        'descriptionformat' => 'descriptionFormat',
         'phone1' => 'phone',
         'phone2' => 'mobilePhone',
     ];
@@ -124,6 +126,7 @@ class user_creation extends schema_object implements referenced_object {
             'department' => $optional(param::TEXT),
             'address' => $optional(param::TEXT),
             'description' => $optional(param::RAW),
+            'descriptionFormat' => $optional(param::INT, description: 'Text format of the description, such as 1 for HTML.'),
             'phone' => $optional(param::NOTAGS),
             'mobilePhone' => $optional(param::NOTAGS),
             'password' => $optional(param::RAW),

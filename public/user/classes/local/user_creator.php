@@ -140,6 +140,7 @@ class user_creator {
                     \core_user::MAILDISPLAY_EVERYONE,
                     \core_user::MAILDISPLAY_COURSE_MEMBERS_ONLY,
                 ], true),
+                'descriptionformat' => array_key_exists($value, format_text_menu()),
                 // The server default is chosen with null, so 99 is not an accepted name.
                 'timezone' => array_key_exists($value, \core_date::get_list_of_timezones()),
                 default => true,

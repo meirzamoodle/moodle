@@ -63,6 +63,7 @@ final class user_creation_test extends \advanced_testcase {
             'calendarType' => 'gregorian',
             'city' => 'Perth',
             'phone' => '0123',
+            'descriptionFormat' => (int) FORMAT_MARKDOWN,
         ];
 
         $this->assertSame($data, (new user_creation())->validate_data($data));
@@ -125,6 +126,7 @@ final class user_creation_test extends \advanced_testcase {
             'confirmed' => 1,
             'suspended' => 1,
             'timezone' => null,
+            'descriptionformat' => (int) FORMAT_HTML,
             'phone1' => '0123',
         ], $user);
     }
@@ -154,6 +156,8 @@ final class user_creation_test extends \advanced_testcase {
         $this->assertSame('integer', $data->properties->mailFormat->type);
         $this->assertSame('boolean', $data->properties->generatePassword->type);
         $this->assertSame('string', $data->properties->city->type);
+        $this->assertSame('integer', $data->properties->descriptionFormat->type);
+        $this->assertSame(1, $data->properties->descriptionFormat->default);
         $this->assertTrue($data->properties->password->writeOnly);
         $this->assertSame('manual', $data->properties->authenticationMethod->default);
         $this->assertFalse($data->properties->generatePassword->default);
