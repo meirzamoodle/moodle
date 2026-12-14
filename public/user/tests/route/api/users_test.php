@@ -706,7 +706,7 @@ final class users_test extends route_testcase {
             'lastName' => 'Anderson',
             'email' => 'alice@example.com',
             'password' => 'Secret-Pass-1',
-            'profile' => ['city' => 'Perth'],
+            'city' => 'Perth',
         ]);
 
         $this->assert_valid_response($response, 201);

@@ -145,16 +145,14 @@ final class user_creator_test extends \advanced_testcase {
             'suspended' => true,
             'profileImageAlt' => 'A smiling face',
             'timeZonePreference' => 'Australia/Perth',
-            'profile' => [
-                'city' => 'Perth',
-                'country' => 'AU',
-                'institution' => 'Moodle',
-                'department' => 'Engineering',
-                'address' => '1 Main Street',
-                'description' => 'Hello',
-                'phone' => '0123',
-                'mobilePhone' => '0456',
-            ],
+            'city' => 'Perth',
+            'country' => 'AU',
+            'institution' => 'Moodle',
+            'department' => 'Engineering',
+            'address' => '1 Main Street',
+            'description' => 'Hello',
+            'phone' => '0123',
+            'mobilePhone' => '0456',
         ]);
 
         $this->assertEquals([
@@ -347,7 +345,7 @@ final class user_creator_test extends \advanced_testcase {
             '#/calendarType:invalidvalue',
             '#/authenticationMethod:invalidvalue',
             '#/timeZonePreference:invalidvalue',
-            '#/profile/country:invalidvalue',
+            '#/country:invalidvalue',
         ], $this->get_problems([
             'mailFormat' => 2,
             'mailDisplay' => 3,
@@ -356,17 +354,18 @@ final class user_creator_test extends \advanced_testcase {
             'calendarType' => 'nosuchcalendar',
             'authenticationMethod' => 'mnet',
             'timeZonePreference' => '99',
-            'profile' => ['country' => 'ZZ'],
+            'country' => 'ZZ',
         ] + self::REQUEST));
         $this->assertFalse($DB->record_exists('user', ['username' => 'alice']));
     }
 
     public function test_invalid_value_detail_uses_the_request_name(): void {
         try {
-            $this->create(self::REQUEST + ['profile' => ['country' => 'ZZ']]);
+            // The phone is saved as phone1, but the error names the field the client sent.
+            $this->create(self::REQUEST + ['phone' => str_repeat('1', 21)]);
             $this->fail('Expected the request to be rejected');
         } catch (unprocessable_entity_exception $e) {
-            $this->assertSame(get_string('invalidvalue', 'error', 'profile.country'), $e->errors[0]['detail']);
+            $this->assertSame(get_string('invalidvalue', 'error', 'phone'), $e->errors[0]['detail']);
         }
     }
 
@@ -438,7 +437,7 @@ final class user_creator_test extends \advanced_testcase {
         \core\di::set(credential_provisioner::class, $provisioner);
 
         try {
-            $this->create(self::REQUEST + ['profile' => ['city' => 'Perth']]);
+            $this->create(self::REQUEST + ['city' => 'Perth']);
             $this->fail('Expected the failure to be thrown');
         } catch (\RuntimeException $e) {
             $this->assertSame('Failure after saving', $e->getMessage());

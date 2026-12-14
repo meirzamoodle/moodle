@@ -56,14 +56,12 @@ class user_creation_request extends request_body {
                         summary: 'A generated password emailed to the user, with standard profile values',
                         value: $required + [
                             'generatePassword' => true,
-                            'profile' => [
-                                'city' => 'Perth',
-                                'country' => 'AU',
-                                'institution' => 'Moodle',
-                                'department' => 'Engineering',
-                                'phone' => '+61 8 0000 0000',
-                                'mobilePhone' => '+61 400 000 000',
-                            ],
+                            'city' => 'Perth',
+                            'country' => 'AU',
+                            'institution' => 'Moodle',
+                            'department' => 'Engineering',
+                            'phone' => '+61 8 0000 0000',
+                            'mobilePhone' => '+61 400 000 000',
                         ],
                     ),
                     new example(

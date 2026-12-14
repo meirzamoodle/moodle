@@ -61,7 +61,8 @@ final class user_creation_test extends \advanced_testcase {
             'mailFormat' => 0,
             'mailDisplay' => 2,
             'calendarType' => 'gregorian',
-            'profile' => ['city' => 'Perth', 'phone' => '0123'],
+            'city' => 'Perth',
+            'phone' => '0123',
         ];
 
         $this->assertSame($data, (new user_creation())->validate_data($data));
@@ -77,21 +78,21 @@ final class user_creation_test extends \advanced_testcase {
     public function test_unknown_and_read_only_fields(): void {
         $readonly = ['id', 'fullName', 'profileImageUrl', 'profileImageUrlSmall', 'timeZone', 'deleted', 'customFields'];
         $this->assertSame(
-            [...array_map(fn (string $field): string => "#/{$field}:unknownfield", $readonly), '#/profile/fax:unknownfield'],
-            $this->get_errors(self::MINIMAL + array_fill_keys($readonly, 'x') + ['profile' => ['fax' => '123']]),
+            [...array_map(fn (string $field): string => "#/{$field}:unknownfield", $readonly), '#/profile:unknownfield'],
+            $this->get_errors(self::MINIMAL + array_fill_keys($readonly, 'x') + ['profile' => ['city' => 'Perth']]),
         );
     }
 
     public function test_invalid_values(): void {
         $this->assertSame(
             ['#/username:invalidvalue', '#/firstName:invalidvalue', '#/confirmed:invalidvalue', '#/suspended:invalidvalue',
-                '#/profile:invalidvalue', '#/mailFormat:invalidvalue', '#/calendarType:invalidvalue'],
+                '#/city:invalidvalue', '#/mailFormat:invalidvalue', '#/calendarType:invalidvalue'],
             $this->get_errors([
                 'username' => 'Not Valid',
                 'firstName' => ['Alice'],
                 'confirmed' => 'maybe',
                 'suspended' => null,
-                'profile' => 'Perth',
+                'city' => ['Perth'],
                 'mailFormat' => 'html',
                 'calendarType' => 'Not a plugin',
             ] + self::MINIMAL),
@@ -100,8 +101,8 @@ final class user_creation_test extends \advanced_testcase {
 
     public function test_null_values(): void {
         $this->assertSame(
-            ['#/idnumber:invalidvalue', '#/profile/city:invalidvalue'],
-            $this->get_errors(['idnumber' => null, 'profile' => ['city' => null]] + self::MINIMAL),
+            ['#/idnumber:invalidvalue', '#/city:invalidvalue'],
+            $this->get_errors(['idnumber' => null, 'city' => null] + self::MINIMAL),
         );
         // The timezone preference is the one optional field which may be null, to follow the server timezone.
         $data = (new user_creation())->validate_data(['timeZonePreference' => null] + self::MINIMAL);
@@ -113,7 +114,7 @@ final class user_creation_test extends \advanced_testcase {
             'username' => 'alice',
             'firstName' => 'Alice',
             'suspended' => true,
-            'profile' => ['phone' => '0123'],
+            'phone' => '0123',
             'generatePassword' => true,
         ]);
 
@@ -147,13 +148,12 @@ final class user_creation_test extends \advanced_testcase {
 
         $this->assertSame(['username', 'firstName', 'lastName', 'email'], $data->required);
         $this->assertFalse($data->additionalProperties);
-        $this->assertFalse($data->properties->profile->additionalProperties);
         $this->assertSame(['string', 'null'], $data->properties->timeZonePreference->type);
         // Other optional fields may be left out, but not sent as null.
         $this->assertSame('string', $data->properties->idnumber->type);
         $this->assertSame('integer', $data->properties->mailFormat->type);
         $this->assertSame('boolean', $data->properties->generatePassword->type);
-        $this->assertSame('string', $data->properties->profile->properties->city->type);
+        $this->assertSame('string', $data->properties->city->type);
         $this->assertTrue($data->properties->password->writeOnly);
         $this->assertSame('manual', $data->properties->authenticationMethod->default);
         $this->assertFalse($data->properties->generatePassword->default);

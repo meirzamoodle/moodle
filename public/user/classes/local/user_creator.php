@@ -50,7 +50,7 @@ class user_creator {
      * @param stdClass $user The new user record, with an auth and any other properties to save
      * @param credential_options $options
      * @param string[] $fieldnames The caller's name for each user property or credential option, used to point
-     *     at it in errors, nested names separated by a slash. Any other is pointed at by its own name.
+     *     at it in errors. Any other is pointed at by its own name.
      * @return array The UserCreationReceipt
      * @throws unprocessable_entity_exception If any value is not allowed
      * @throws conflict_exception If the username or email address is already in use
@@ -108,7 +108,7 @@ class user_creator {
                 return $error;
             }
 
-            return field_errors_exception::error($error['code'], $error['detail'], ...explode('/', $name));
+            return field_errors_exception::error($error['code'], $error['detail'], $name);
         }, $errors);
     }
 
@@ -151,7 +151,7 @@ class user_creator {
             }
 
             if (!$valid) {
-                $name = str_replace('/', '.', $fieldnames[$property] ?? $property);
+                $name = $fieldnames[$property] ?? $property;
                 $errors[$property] = field_errors_exception::error(
                     'invalidvalue',
                     get_string('invalidvalue', 'error', $name),

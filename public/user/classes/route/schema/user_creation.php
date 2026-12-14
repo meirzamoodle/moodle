@@ -46,7 +46,7 @@ class user_creation extends schema_object implements referenced_object {
         'generatePassword' => false,
     ];
 
-    /** @var string[] The request field for each user record property, nested fields separated by a slash */
+    /** @var string[] The request field for each user record property */
     public const PROPERTIES = [
         'username' => 'username',
         'firstname' => 'firstName',
@@ -66,14 +66,14 @@ class user_creation extends schema_object implements referenced_object {
         'suspended' => 'suspended',
         'imagealt' => 'profileImageAlt',
         'timezone' => 'timeZonePreference',
-        'city' => 'profile/city',
-        'country' => 'profile/country',
-        'institution' => 'profile/institution',
-        'department' => 'profile/department',
-        'address' => 'profile/address',
-        'description' => 'profile/description',
-        'phone1' => 'profile/phone',
-        'phone2' => 'profile/mobilePhone',
+        'city' => 'city',
+        'country' => 'country',
+        'institution' => 'institution',
+        'department' => 'department',
+        'address' => 'address',
+        'description' => 'description',
+        'phone1' => 'phone',
+        'phone2' => 'mobilePhone',
     ];
 
     /** @var string[] The request field for each user record property and credential option, for error pointers */
@@ -118,16 +118,14 @@ class user_creation extends schema_object implements referenced_object {
             'profileImageAlt' => $optional(param::TEXT),
             // Null is allowed here, and follows the server timezone.
             'timeZonePreference' => new scalar_type(param::TIMEZONE),
-            'profile' => new schema_object(content: [
-                'city' => $optional(param::TEXT),
-                'country' => $optional(param::ALPHA),
-                'institution' => $optional(param::TEXT),
-                'department' => $optional(param::TEXT),
-                'address' => $optional(param::TEXT),
-                'description' => $optional(param::RAW),
-                'phone' => $optional(param::NOTAGS),
-                'mobilePhone' => $optional(param::NOTAGS),
-            ]),
+            'city' => $optional(param::TEXT),
+            'country' => $optional(param::ALPHA),
+            'institution' => $optional(param::TEXT),
+            'department' => $optional(param::TEXT),
+            'address' => $optional(param::TEXT),
+            'description' => $optional(param::RAW),
+            'phone' => $optional(param::NOTAGS),
+            'mobilePhone' => $optional(param::NOTAGS),
             'password' => $optional(param::RAW),
             'generatePassword' => $optional(param::BOOL),
             'sendPasswordEmail' => $optional(param::BOOL),
@@ -144,10 +142,6 @@ class user_creation extends schema_object implements referenced_object {
      */
     public static function get_user(array $data): stdClass {
         $data += self::DEFAULTS;
-
-        foreach ($data['profile'] ?? [] as $key => $value) {
-            $data["profile/{$key}"] = $value;
-        }
 
         $user = new stdClass();
         foreach (self::PROPERTIES as $property => $field) {
@@ -190,63 +184,20 @@ class user_creation extends schema_object implements referenced_object {
                 $errors[] = field_errors_exception::error('missingfield', get_string('missingfield', 'error', $field), $field);
             }
         }
-        $this->validate_object($this, $data, [], $errors);
+        foreach ($data as $field => $value) {
+            $field = (string) $field;
+            if (!$this->has($field)) {
+                $errors[] = field_errors_exception::error('unknownfield', get_string('unknownfield', 'error', $field), $field);
+            } else if (!$this->is_valid_scalar($this->get($field), $value)) {
+                $errors[] = field_errors_exception::error('invalidvalue', get_string('invalidvalue', 'error', $field), $field);
+            }
+        }
 
         if ($errors) {
             throw new unprocessable_entity_exception($errors);
         }
 
         return $data;
-    }
-
-    /**
-     * Validate each field of an object against the schema, adding a problem entry for each failure.
-     *
-     * @param schema_object $schema
-     * @param array $data
-     * @param string[] $path The names leading to this object in the request
-     * @param array $errors The problem entries found so far
-     */
-    private function validate_object(schema_object $schema, array $data, array $path, array &$errors): void {
-        foreach ($data as $key => $value) {
-            // Where this field sits in the request, for example ['profile', 'city'], so an error can point at it.
-            $fieldpath = [...$path, (string) $key];
-            // The same location as a readable name, for example 'profile.city', for the error message.
-            $field = implode('.', $fieldpath);
-
-            // Reject a field the schema does not define, then move on to the next field.
-            if (!$schema->has($key)) {
-                $errors[] = field_errors_exception::error(
-                    'unknownfield',
-                    get_string('unknownfield', 'error', $field),
-                    ...$fieldpath,
-                );
-                continue;
-            }
-
-            $type = $schema->get($key);
-            if ($type instanceof schema_object) {
-                // A nested object, such as profile, must be a JSON object. That decodes to an associative array,
-                // or to an empty array for {}.
-                $valid = is_array($value) && ($value === [] || !array_is_list($value));
-                if ($valid) {
-                    // Check the fields inside it the same way, one level deeper.
-                    $this->validate_object($type, $value, $fieldpath, $errors);
-                }
-            } else {
-                // A single value, such as a name or a flag, must match its type.
-                $valid = $this->is_valid_scalar($type, $value);
-            }
-
-            // Report a value of the wrong kind.
-            if (!$valid) {
-                $errors[] = field_errors_exception::error(
-                    'invalidvalue',
-                    get_string('invalidvalue', 'error', $field),
-                    ...$fieldpath,
-                );
-            }
-        }
     }
 
     /**
@@ -272,7 +223,6 @@ class user_creation extends schema_object implements referenced_object {
     ): ?\stdClass {
         $data = parent::get_openapi_description($api, $path);
         $data->additionalProperties = false;
-        $data->properties->profile->additionalProperties = false;
         $data->properties->password->writeOnly = true;
         foreach (self::DEFAULTS as $field => $default) {
             $data->properties->{$field}->default = $default;
