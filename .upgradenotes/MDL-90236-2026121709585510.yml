@@ -1,0 +1,8 @@
+issueNumber: MDL-90236
+notes:
+  core_user:
+    - type: improved
+      message: >-
+        A new `DELETE /user/users/{userId}` REST endpoint deletes a user
+        through the standard account deletion. It does not completely erase
+        personal data.

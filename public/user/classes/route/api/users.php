@@ -17,10 +17,12 @@
 namespace core_user\route\api;
 
 use core\current_user;
+use core\exception\access_denied_exception;
 use core\exception\not_found_exception;
 use core\router\conditional_request;
 use core\router\response\access_denied_response;
 use core\router\response\conflict_response;
+use core\router\response\empty_response;
 use core\router\response\unprocessable_entity_response;
 use core\router\parameters\path_user;
 use core\router\pagination_request;
@@ -163,13 +165,7 @@ class users {
 
         $this->require_read_scope_for($request, $userId);
 
-        $item = $this->representation->get_core_visible($userId);
-        if ($item === null) {
-            // Do not reveal the existence of users which the current user cannot see.
-            throw new not_found_exception('user', (string) $userId->id);
-        }
-
-        return conditional_request::respond($request, $response, $item);
+        return conditional_request::respond($request, $response, $this->get_visible_representation($userId));
     }
 
     /**
@@ -221,5 +217,84 @@ class users {
             $request,
             $response->withStatus(201)->withHeader('Location', $location->out(false)),
         );
+    }
+
+    /**
+     * Delete a user.
+     *
+     * @param ResponseInterface $response
+     * @param ServerRequestInterface $request
+     * @param \stdClass $userId
+     * @return ResponseInterface
+     */
+    #[route(
+        path: '/{userId}',
+        title: 'Delete a user',
+        description: 'Delete a Moodle account through the normal account-deletion lifecycle, including enrolment and role'
+            . ' cleanup, session invalidation, event emission and authentication-plugin notification. This does not'
+            . ' completely erase personal data. The guest account, site administrators and your own account cannot be'
+            . ' deleted. Repeating the request returns a 404, and the account stays deleted.',
+        method: ['DELETE'],
+        pathtypes: [
+            new path_user(name: 'userId'),
+        ],
+        responses: [
+            new empty_response(),
+            new access_denied_response(),
+        ],
+    )]
+    #[etag]
+    #[scopeset(
+        new \core_user\route\scope\user\delete(),
+    )]
+    public function delete_user(
+        ResponseInterface $response,
+        ServerRequestInterface $request,
+        \stdClass $userId,
+    ): ResponseInterface {
+        global $PAGE;
+
+        $context = \core\context\system::instance();
+        $PAGE->set_context($context);
+
+        $item = $this->get_visible_representation($userId);
+
+        $this->currentuser->require_capability('moodle/user:delete', $context);
+
+        // The core deletion returns false for the guest and manual administrators, and allows other admins and the caller.
+        if (isguestuser($userId)) {
+            throw new access_denied_exception('usernotdeletedguest', 'error');
+        }
+        if (is_siteadmin($userId)) {
+            throw new access_denied_exception('useradminodelete', 'error');
+        }
+        if ((int) $userId->id === $this->currentuser->get_id()) {
+            throw new access_denied_exception('usernotdeletedself', 'error');
+        }
+
+        conditional_request::assert_if_match($request, $item);
+
+        if (!\core\user::delete_user($userId)) {
+            throw new \core\exception\moodle_exception('usernotdeletederror', 'error');
+        }
+
+        return $response->withStatus(204);
+    }
+
+    /**
+     * Get the core representation of a user which the current user can see.
+     *
+     * @param \stdClass $user
+     * @return array
+     * @throws not_found_exception If the current user cannot see the user
+     */
+    private function get_visible_representation(\stdClass $user): array {
+        $item = $this->representation->get_core_visible($user);
+        if ($item === null) {
+            // Do not reveal the existence of users which the current user cannot see.
+            throw new not_found_exception('user', (string) $user->id);
+        }
+
+        return $item;
     }
 }
