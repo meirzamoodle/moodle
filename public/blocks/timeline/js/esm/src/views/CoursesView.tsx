@@ -30,6 +30,7 @@ import {
 import EventListItem from '@moodle/lms/block_timeline/views/EventListItem';
 import {computeTimeRange, groupByDay, filterEvents} from '../common/utils';
 import type {CalendarEvent, CourseWithEvents, FilterOffsets} from '../common/types';
+import log from '@moodle/lms/core/log';
 
 const COURSES_PER_PAGE = 2;
 const EVENTS_PER_PAGE = 6;
@@ -214,25 +215,33 @@ export default function CoursesView({
      * a double-click from re-appending the same batch.
      */
     const handleShowMoreCourses = async() => {
-        if (preparingNextBatch || !nextBatch || nextBatch.courses.length === 0) {
+        if (preparingNextBatch || !nextBatch || (nextBatch.courses.length === 0 && !nextBatch.hasMorePhp)) {
             return;
         }
 
-        const consumed = nextBatch;
-        setDisplayedCourses(prev => [...prev, ...consumed.courses]);
-        setPerCourse(prev => new Map([...prev, ...consumed.perCourse]));
         setPreparingNextBatch(true);
+        try {
+            // An empty batch with more to fetch is a pre-load that failed, so load it now.
+            const consumed = nextBatch.courses.length > 0
+                ? nextBatch
+                : await loadUntilVisibleRef.current(nextBatch.nextOffset);
+            setDisplayedCourses(prev => [...prev, ...consumed.courses]);
+            setPerCourse(prev => new Map([...prev, ...consumed.perCourse]));
+            // Empty it before pre-loading, so a failed pre-load can't reveal this batch twice.
+            setNextBatch({
+                courses: [], perCourse: new Map(), nextOffset: consumed.nextOffset, hasMorePhp: consumed.hasMorePhp,
+            });
 
-        if (consumed.hasMorePhp) {
-            const peek = await loadUntilVisibleRef.current(consumed.nextOffset);
-            setNextBatch(peek);
-            setHasMoreCourses(peek.courses.length > 0);
-        } else {
-            setNextBatch({courses: [], perCourse: new Map(), nextOffset: 0, hasMorePhp: false});
-            setHasMoreCourses(false);
+            if (consumed.hasMorePhp) {
+                const peek = await loadUntilVisibleRef.current(consumed.nextOffset);
+                setNextBatch(peek);
+                setHasMoreCourses(peek.courses.length > 0);
+            } else {
+                setHasMoreCourses(false);
+            }
+        } finally {
+            setPreparingNextBatch(false);
         }
-
-        setPreparingNextBatch(false);
     };
 
     /**
@@ -396,7 +405,9 @@ export default function CoursesView({
                     <Button
                         variant="primary"
                         size="lg"
-                        onClick={handleShowMoreCourses}
+                        onClick={() => {
+                            void handleShowMoreCourses().catch(log.error);
+                        }}
                         disabled={preparingNextBatch}
                         data-action="more-courses"
                         label={moreCoursesLabel}

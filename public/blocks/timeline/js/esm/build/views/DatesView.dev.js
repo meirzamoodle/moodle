@@ -14,6 +14,7 @@ import { Button } from "@moodlehq/design-system";
 import { getTimelineEvents, getFormattedDays, getFormattedEventDateTimes } from "../repository";
 import EventListItem from "@moodle/lms/block_timeline/views/EventListItem";
 import { computeTimeRange, groupByDay, filterEvents } from "../common/utils";
+import log from "@moodle/lms/core/log";
 const MORE_LOAD_LIMIT = 10;
 function DatesView({
   midnight,
@@ -98,8 +99,11 @@ function DatesView({
   }, [load]);
   const handleShowMore = /* @__PURE__ */ __name(async () => {
     setLoadingMore(true);
-    await load(lastId, true);
-    setLoadingMore(false);
+    try {
+      await load(lastId, true);
+    } finally {
+      setLoadingMore(false);
+    }
   }, "handleShowMore");
   if (loading || searchPending) {
     return null;
@@ -109,42 +113,42 @@ function DatesView({
       return /* @__PURE__ */ jsxDEV("div", { className: "text-xs-center text-center mt-3", "data-region": "no-courses-empty-message", children: [
         /* @__PURE__ */ jsxDEV("img", { src: nocoursesurl, className: "timeline-empty-icon", alt: "" }, void 0, false, {
           fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-          lineNumber: 174,
+          lineNumber: 178,
           columnNumber: 21
         }, this),
         /* @__PURE__ */ jsxDEV("p", { className: "text-muted mt-1", children: /* @__PURE__ */ jsxDEV(String, { identifier: "nocoursesinprogress", component: "block_timeline", children: "" }, void 0, false, {
           fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-          lineNumber: 176,
+          lineNumber: 180,
           columnNumber: 25
         }, this) }, void 0, false, {
           fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-          lineNumber: 175,
+          lineNumber: 179,
           columnNumber: 21
         }, this)
       ] }, void 0, true, {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 173,
+        lineNumber: 177,
         columnNumber: 17
       }, this);
     }
     return /* @__PURE__ */ jsxDEV("div", { className: "text-xs-center text-center mt-3", "data-region": "no-events-empty-message", children: [
       /* @__PURE__ */ jsxDEV("img", { src: noeventsurl, className: "timeline-empty-icon", alt: "" }, void 0, false, {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 183,
+        lineNumber: 187,
         columnNumber: 17
       }, this),
       /* @__PURE__ */ jsxDEV("p", { className: "text-muted mt-1", children: /* @__PURE__ */ jsxDEV(String, { identifier: "noevents", component: "block_timeline", children: "" }, void 0, false, {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 185,
+        lineNumber: 189,
         columnNumber: 21
       }, this) }, void 0, false, {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 184,
+        lineNumber: 188,
         columnNumber: 17
       }, this)
     ] }, void 0, true, {
       fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-      lineNumber: 182,
+      lineNumber: 186,
       columnNumber: 13
     }, this);
   }
@@ -152,29 +156,29 @@ function DatesView({
     /* @__PURE__ */ jsxDEV("div", { className: "pb-2", "data-region": "event-list-wrapper", children: days.map((day) => /* @__PURE__ */ jsxDEV("div", { children: [
       /* @__PURE__ */ jsxDEV("div", { className: "mt-3", "data-region": "event-list-content-date", "data-timestamp": day.dayTimestamp, children: /* @__PURE__ */ jsxDEV("h4", { className: "h6 d-inline fw-bold", children: day.events[0].formattedday }, void 0, false, {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 197,
+        lineNumber: 201,
         columnNumber: 29
       }, this) }, void 0, false, {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 196,
+        lineNumber: 200,
         columnNumber: 25
       }, this),
       /* @__PURE__ */ jsxDEV("div", { className: "list-group list-group-flush", children: day.events.map((event) => /* @__PURE__ */ jsxDEV(EventListItem, { event }, event.id, false, {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 203,
+        lineNumber: 207,
         columnNumber: 33
       }, this)) }, void 0, false, {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 201,
+        lineNumber: 205,
         columnNumber: 25
       }, this)
     ] }, day.dayTimestamp, true, {
       fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-      lineNumber: 195,
+      lineNumber: 199,
       columnNumber: 21
     }, this)) }, void 0, false, {
       fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-      lineNumber: 193,
+      lineNumber: 197,
       columnNumber: 13
     }, this),
     hasMore && /* @__PURE__ */ jsxDEV("div", { className: "pt-1 pb-2 ps-2", "data-region": "more-events-button-container", children: /* @__PURE__ */ jsxDEV(
@@ -182,13 +186,15 @@ function DatesView({
       {
         variant: "secondary",
         size: "lg",
-        onClick: handleShowMore,
+        onClick: () => {
+          void handleShowMore().catch(log.error);
+        },
         disabled: loadingMore,
         "data-action": "more-events",
         label: moreActivitiesLabel,
         endIcon: loadingMore ? /* @__PURE__ */ jsxDEV("i", { className: "spinner-border spinner-border-sm ms-1", role: "status", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-          lineNumber: 220,
+          lineNumber: 226,
           columnNumber: 31
         }, this) : void 0
       },
@@ -196,18 +202,18 @@ function DatesView({
       false,
       {
         fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-        lineNumber: 212,
+        lineNumber: 216,
         columnNumber: 21
       },
       this
     ) }, void 0, false, {
       fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-      lineNumber: 211,
+      lineNumber: 215,
       columnNumber: 17
     }, this)
   ] }, void 0, true, {
     fileName: "public/blocks/timeline/js/esm/src/views/DatesView.tsx",
-    lineNumber: 192,
+    lineNumber: 196,
     columnNumber: 9
   }, this);
 }

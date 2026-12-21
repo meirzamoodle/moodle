@@ -29,6 +29,7 @@ import EventListItem from '@moodle/lms/block_timeline/views/EventListItem';
 import {computeTimeRange, groupByDay, filterEvents} from '../common/utils';
 import type {DayGroup} from '../common/utils';
 import type {FilterOffsets} from '../common/types';
+import log from '@moodle/lms/core/log';
 
 const MORE_LOAD_LIMIT = 10;
 
@@ -159,8 +160,11 @@ export default function DatesView({
 
     const handleShowMore = async() => {
         setLoadingMore(true);
-        await load(lastId, true);
-        setLoadingMore(false);
+        try {
+            await load(lastId, true);
+        } finally {
+            setLoadingMore(false);
+        }
     };
 
     if (loading || searchPending) {
@@ -212,7 +216,9 @@ export default function DatesView({
                     <Button
                         variant="secondary"
                         size="lg"
-                        onClick={handleShowMore}
+                        onClick={() => {
+                            void handleShowMore().catch(log.error);
+                        }}
                         disabled={loadingMore}
                         data-action="more-events"
                         label={moreActivitiesLabel}
