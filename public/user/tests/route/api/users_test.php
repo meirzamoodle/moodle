@@ -1050,4 +1050,282 @@ final class users_test extends route_testcase {
             $this->assertSame($value, (new \core_user\route\schema\user_update())->validate_data($value), $name);
         }
     }
+
+    public function test_delete_required_scopes(): void {
+        $this->assert_route_required_scopes([['core_user:user:delete']], [users::class, 'delete_user']);
+    }
+
+    /**
+     * Send a request to delete a user.
+     *
+     * @param string $identifier The userId path value
+     * @param array $headers Additional request headers
+     * @return \Psr\Http\Message\ResponseInterface
+     */
+    private function delete_user_request(string $identifier, array $headers = []): \Psr\Http\Message\ResponseInterface {
+        $this->add_class_routes_to_route_loader(users::class);
+
+        return $this->process_api_request(
+            'DELETE',
+            "/users/{$identifier}",
+            headers: ['HTTP_ACCEPT' => 'application/json'] + $headers,
+        );
+    }
+
+    /**
+     * Assert whether a user account is marked as deleted.
+     *
+     * @param bool $expected
+     * @param \stdClass $user
+     */
+    private function assert_user_deleted(bool $expected, \stdClass $user): void {
+        global $DB;
+
+        $this->assertSame($expected, (bool) $DB->get_field('user', 'deleted', ['id' => $user->id], MUST_EXIST));
+    }
+
+    /**
+     * Make the authentication service return a manual plugin whose user_delete() is mocked.
+     *
+     * @return \auth_plugin_manual&\PHPUnit\Framework\MockObject\MockObject
+     */
+    private function mock_auth_plugin(): \auth_plugin_manual {
+        global $CFG;
+
+        require_once("{$CFG->dirroot}/auth/manual/auth.php");
+        $plugin = $this->createPartialMock(\auth_plugin_manual::class, ['user_delete']);
+        $authentication = $this->createPartialMock(\core\authentication::class, ['get_plugin']);
+        $authentication->method('get_plugin')->willReturn($plugin);
+        \core\di::set(\core\authentication::class, $authentication);
+
+        return $plugin;
+    }
+
+    /**
+     * Create a user who holds moodle/user:delete through a system role, and nothing which lets them see other users.
+     *
+     * @return \stdClass
+     */
+    private function create_user_who_can_delete(): \stdClass {
+        $generator = $this->getDataGenerator();
+        $user = $generator->create_user();
+        $roleid = $generator->create_role();
+        assign_capability('moodle/user:delete', CAP_ALLOW, $roleid, \core\context\system::instance());
+        role_assign($roleid, $user->id, \core\context\system::instance());
+
+        return $user;
+    }
+
+    public function test_delete_user(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $user = $generator->create_and_enrol($course, 'student');
+        $this->setAdminUser();
+        $sink = $this->redirectEvents();
+
+        $response = $this->delete_user_request((string) $user->id);
+
+        $this->assertSame(204, $response->getStatusCode());
+        $this->assertSame('', (string) $response->getBody());
+        $this->assert_user_deleted(true, $user);
+        $events = array_filter($sink->get_events(), fn($event) => $event instanceof \core\event\user_deleted);
+        $this->assertCount(1, $events);
+        $this->assertEquals($user->id, reset($events)->objectid);
+        $this->assertFalse(is_enrolled(\core\context\course::instance($course->id), $user->id));
+        $this->assertFalse($DB->record_exists('role_assignments', ['userid' => $user->id]));
+    }
+
+    public function test_delete_user_destroys_sessions(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $handler = new \core\tests\session\mock_handler();
+        foreach ([$user, $user, $other] as $owner) {
+            $handler->add_test_session((object) [
+                'state' => 0,
+                'sid' => random_string(32),
+                'sessdata' => null,
+                'userid' => $owner->id,
+                'timecreated' => time() - HOURSECS,
+                'timemodified' => time() - 30,
+                'firstip' => '10.0.0.1',
+                'lastip' => '10.0.0.1',
+            ]);
+        }
+        $this->setAdminUser();
+
+        $this->assertSame(204, $this->delete_user_request((string) $user->id)->getStatusCode());
+
+        $this->assertSame(0, $DB->count_records('sessions', ['userid' => $user->id]));
+        $this->assertSame(1, $DB->count_records('sessions', ['userid' => $other->id]));
+    }
+
+    public function test_delete_user_notifies_auth_plugin(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setAdminUser();
+        $this->mock_auth_plugin()->expects($this->once())
+            ->method('user_delete')
+            ->with($this->callback(fn(\stdClass $deleted) => (int) $deleted->id === (int) $user->id));
+
+        $this->assertSame(204, $this->delete_user_request((string) $user->id)->getStatusCode());
+    }
+
+    public function test_delete_user_keeps_deletion_when_auth_plugin_fails(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setAdminUser();
+        $this->mock_auth_plugin()->method('user_delete')->willThrowException(new \moodle_exception('error'));
+
+        $response = $this->delete_user_request((string) $user->id);
+
+        $this->assertSame(500, $response->getStatusCode());
+        $this->assert_user_deleted(true, $user);
+    }
+
+    public function test_delete_by_username_and_idnumber(): void {
+        $this->resetAfterTest();
+        $alice = $this->getDataGenerator()->create_user(['username' => 'alice']);
+        $bob = $this->getDataGenerator()->create_user(['idnumber' => 'ID-BOB']);
+        $this->setAdminUser();
+
+        $this->assertSame(204, $this->delete_user_request('username:alice')->getStatusCode());
+        $this->assertSame(204, $this->delete_user_request('idnumber:ID-BOB')->getStatusCode());
+        $this->assert_user_deleted(true, $alice);
+        $this->assert_user_deleted(true, $bob);
+    }
+
+    public function test_delete_repeated_returns_not_found(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setAdminUser();
+
+        $this->assertSame(204, $this->delete_user_request((string) $user->id)->getStatusCode());
+
+        $this->assert_not_found_response($this->delete_user_request((string) $user->id));
+        $this->assert_user_deleted(true, $user);
+    }
+
+    public function test_delete_missing_user_returns_not_found(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $missingid = $DB->get_field_sql('SELECT MAX(id) FROM {user}') + 1;
+        $this->assert_not_found_response($this->delete_user_request((string) $missingid));
+        $this->assert_not_found_response($this->delete_user_request('username:nobody'));
+    }
+
+    public function test_delete_protected_accounts(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+        // An administrator from another authentication plugin, which delete_user() alone does not protect.
+        $otheradmin = $this->getDataGenerator()->create_user(['auth' => 'email']);
+        set_config('siteadmins', "{$CFG->siteadmins},{$otheradmin->id}");
+        $this->setAdminUser();
+
+        $cases = [
+            'other administrator' => [$otheradmin, get_string('useradminodelete', 'error')],
+            'manual administrator' => [get_admin(), get_string('useradminodelete', 'error')],
+            'guest' => [guest_user(), get_string('usernotdeletedguest', 'error')],
+        ];
+        foreach ($cases as $name => [$user, $detail]) {
+            $response = $this->delete_user_request((string) $user->id);
+
+            $this->assert_access_denied_response($response);
+            $this->assertSame($detail, $this->decode_response($response)->detail, $name);
+            $this->assert_user_deleted(false, $user);
+        }
+    }
+
+    public function test_delete_own_account(): void {
+        $this->resetAfterTest();
+        $manager = $this->create_user_who_can_delete();
+        $this->setUser($manager);
+
+        foreach ([(string) $manager->id, 'current'] as $identifier) {
+            $response = $this->delete_user_request($identifier);
+
+            $this->assert_access_denied_response($response);
+            $this->assertSame(get_string('usernotdeletedself', 'error'), $this->decode_response($response)->detail);
+            $this->assert_user_deleted(false, $manager);
+        }
+    }
+
+    public function test_delete_requires_capability(): void {
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $student = $generator->create_and_enrol($course, 'student');
+        $this->setUser($teacher);
+        $this->add_class_routes_to_route_loader(users::class);
+
+        // The teacher can see the student, so lacking the capability is not hidden behind a 404.
+        $this->assert_valid_response($this->process_api_request('GET', "/users/{$student->id}"));
+        $this->assert_access_denied_response($this->delete_user_request((string) $student->id));
+        $this->assert_user_deleted(false, $student);
+    }
+
+    public function test_delete_user_not_visible(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($this->create_user_who_can_delete());
+        $this->add_class_routes_to_route_loader(users::class);
+
+        // The caller cannot see the user, so the response does not reveal that the account exists.
+        $this->assert_not_found_response($this->process_api_request('GET', "/users/{$user->id}"));
+        $this->assert_not_found_response($this->delete_user_request((string) $user->id));
+        $this->assert_user_deleted(false, $user);
+    }
+
+    public function test_delete_if_match(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setAdminUser();
+        $this->add_class_routes_to_route_loader(users::class);
+        $staleetag = $this->process_api_request('GET', "/users/{$user->id}")->getHeaderLine('ETag');
+        $DB->set_field('user', 'city', 'Perth', ['id' => $user->id]);
+        $etag = $this->process_api_request('GET', "/users/{$user->id}")->getHeaderLine('ETag');
+
+        $this->assert_exception_response($this->delete_user_request((string) $user->id, ['If-Match' => $staleetag]), 412);
+        $this->assert_user_deleted(false, $user);
+
+        $this->assertSame(204, $this->delete_user_request((string) $user->id, ['If-Match' => $etag])->getStatusCode());
+        $this->assert_user_deleted(true, $user);
+    }
+
+    public function test_delete_protected_account_with_stale_if_match(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        // Authorisation is decided before the precondition.
+        $this->assert_access_denied_response($this->delete_user_request((string) get_admin()->id, ['If-Match' => '"stale"']));
+    }
+
+    public function test_delete_is_documented(): void {
+        $spec = new \core\router\schema\specification();
+        $route = \core\router\route::from_reflection(
+            new \ReflectionClass(users::class),
+            new \ReflectionMethod(users::class, 'delete_user'),
+        );
+
+        $operation = $spec->get_openapi_schema_for_route($route, 'core_user', '/users/{userId}')->delete;
+
+        $this->assertEqualsCanonicalizing([204, 400, 403, 404, 412], array_keys($operation->responses));
+        $this->assertContains(
+            (new \core\router\schema\parameters\if_match())->get_reference(),
+            array_column($operation->parameters, '$ref'),
+        );
+        $this->assertStringContainsString('This does not completely erase personal data.', $operation->description);
+    }
 }

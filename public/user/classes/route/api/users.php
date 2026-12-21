@@ -17,10 +17,12 @@
 namespace core_user\route\api;
 
 use core\current_user;
+use core\exception\access_denied_exception;
 use core\exception\not_found_exception;
 use core\router\conditional_request;
 use core\router\response\access_denied_response;
 use core\router\response\conflict_response;
+use core\router\response\empty_response;
 use core\router\response\unprocessable_entity_response;
 use core\router\parameters\path_user;
 use core\router\pagination_request;
@@ -281,6 +283,71 @@ class users {
         $item = $this->get_visible($updated);
 
         return new payload_response($item, $request, $response->withHeader('ETag', conditional_request::generate_etag($item)));
+    }
+
+    /**
+     * Delete a user.
+     *
+     * @param ResponseInterface $response
+     * @param ServerRequestInterface $request
+     * @param \stdClass $userId
+     * @return ResponseInterface
+     */
+    #[route(
+        path: '/{userId}',
+        title: 'Delete a user',
+        description: 'Delete a Moodle account through the normal account-deletion lifecycle, including enrolment and role'
+            . ' cleanup, session invalidation, event emission and authentication-plugin notification. This does not'
+            . ' completely erase personal data. Callers need the moodle/user:delete capability in the system context.'
+            . ' The guest account, site administrators and your own account cannot be deleted. If the authentication'
+            . ' plugin fails, the account stays deleted, following delete_user(). Repeating the request may return a'
+            . ' 404, and the account stays deleted.',
+        method: ['DELETE'],
+        pathtypes: [
+            new path_user(name: 'userId'),
+        ],
+        responses: [
+            new empty_response(),
+            new access_denied_response(),
+        ],
+    )]
+    #[etag]
+    #[scopeset(
+        new \core_user\route\scope\user\delete(),
+    )]
+    public function delete_user(
+        ResponseInterface $response,
+        ServerRequestInterface $request,
+        \stdClass $userId,
+    ): ResponseInterface {
+        global $PAGE;
+
+        $context = \core\context\system::instance();
+        $PAGE->set_context($context);
+
+        $visibleuserdata = $this->get_visible($userId);
+
+        $this->currentuser->require_capability('moodle/user:delete', $context);
+
+        // The core deletion returns false for the guest and manual administrators, and allows other admins and the caller.
+        // Remote MNet users are deliberately not refused, matching the core_user_delete_users web service.
+        if (isguestuser($userId)) {
+            throw new access_denied_exception('usernotdeletedguest', 'error');
+        }
+        if (is_siteadmin($userId)) {
+            throw new access_denied_exception('useradminodelete', 'error');
+        }
+        if ((int) $userId->id === $this->currentuser->get_id()) {
+            throw new access_denied_exception('usernotdeletedself', 'error');
+        }
+
+        conditional_request::assert_if_match($request, $visibleuserdata);
+
+        if (!\core\user::delete_user($userId)) {
+            throw new \core\exception\moodle_exception('usernotdeletederror', 'error');
+        }
+
+        return $response->withStatus(204);
     }
 
     /**
