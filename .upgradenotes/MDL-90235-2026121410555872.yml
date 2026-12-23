@@ -1,11 +1,5 @@
 issueNumber: MDL-90235
 notes:
-  core:
-    - type: changed
-      message: >-
-        A REST API request body which is an empty JSON object is now validated
-        by the route's request body schema, instead of being rejected as a
-        missing body.
   core_user:
     - type: improved
       message: >-

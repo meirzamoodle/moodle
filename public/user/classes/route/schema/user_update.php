@@ -17,7 +17,6 @@
 namespace core_user\route\schema;
 
 use core\exception\field_errors_exception;
-use core\exception\invalid_parameter_exception;
 use core\exception\unprocessable_entity_exception;
 use core\param;
 use core\router\schema\objects\scalar_type;
@@ -159,60 +158,27 @@ class user_update extends schema_object implements referenced_object {
         if ($data === []) {
             $errors[] = field_errors_exception::error('nofields', get_string('nofields', 'error'));
         }
-        $this->validate_object($this, $data, [], $errors);
+        // Fields of the User representation which cannot be written are reported as read-only, not unknown.
+        $writable = $data;
+        foreach (self::READONLY as $key) {
+            if (is_array($data) && array_key_exists($key, $data)) {
+                $errors[] = field_errors_exception::error('readonlyfield', get_string('readonlyfield', 'error', $key), $key);
+                unset($writable[$key]);
+            }
+        }
+
+        try {
+            parent::validate_data($writable);
+        } catch (unprocessable_entity_exception $e) {
+            array_push($errors, ...$e->errors);
+        }
 
         if ($errors) {
             throw new unprocessable_entity_exception($errors);
         }
 
+        // The values are checked but not changed, for example true is not turned into 1.
         return $data;
-    }
-
-    /**
-     * Validate each field of an object against the schema, adding a problem entry for each failure.
-     *
-     * @param schema_object $schema
-     * @param array $data
-     * @param string[] $path The names leading to this object in the request
-     * @param array $errors The problem entries found so far
-     */
-    private function validate_object(schema_object $schema, array $data, array $path, array &$errors): void {
-        foreach ($data as $key => $value) {
-            // Where this field sits in the request, for example ['profile', 'city'], so an error can point at it.
-            $fieldpath = [...$path, (string) $key];
-            // The same location as a readable name, for example 'profile.city', for the error message.
-            $field = implode('.', $fieldpath);
-
-            if (!$schema->has($key)) {
-                $code = ($path === [] && in_array($key, self::READONLY, true)) ? 'readonlyfield' : 'unknownfield';
-                $errors[] = field_errors_exception::error($code, get_string($code, 'error', $field), ...$fieldpath);
-                continue;
-            }
-
-            $type = $schema->get($key);
-            if ($type instanceof schema_object) {
-                // The profile must be a JSON object, which decodes to an associative array, or to [] for {}.
-                $valid = is_array($value) && ($value === [] || !array_is_list($value));
-                if ($valid) {
-                    $this->validate_object($type, $value, $fieldpath, $errors);
-                }
-            } else {
-                try {
-                    $type->validate_data($value);
-                    $valid = true;
-                } catch (invalid_parameter_exception) {
-                    $valid = false;
-                }
-            }
-
-            if (!$valid) {
-                $errors[] = field_errors_exception::error(
-                    'invalidvalue',
-                    get_string('invalidvalue', 'error', $field),
-                    ...$fieldpath,
-                );
-            }
-        }
     }
 
     #[\Override]
