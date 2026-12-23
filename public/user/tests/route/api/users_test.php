@@ -972,7 +972,7 @@ final class users_test extends route_testcase {
         $response = $this->patch_user($user, ['email' => null, 'fullName' => 'X', 'customFields' => []]);
         $this->assert_exception_response($response, 422);
         $this->assertSame(
-            ['invalidvalue', 'readonlyfield', 'unknownfield'],
+            ['readonlyfield', 'invalidvalue', 'unknownfield'],
             array_column($this->decode_response($response, true)['errors'], 'code'),
         );
 

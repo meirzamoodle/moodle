@@ -81,7 +81,7 @@ final class user_update_test extends \advanced_testcase {
     public function test_rejected_input(): void {
         $this->assertSame(['#/:nofields'], $this->get_errors([]));
         $this->assertSame(
-            ['#/firstName:invalidvalue', '#/id:readonlyfield', '#/timeZone:readonlyfield', '#/deleted:readonlyfield',
+            ['#/id:readonlyfield', '#/timeZone:readonlyfield', '#/deleted:readonlyfield', '#/firstName:invalidvalue',
                 '#/customFields:unknownfield', '#/city:unknownfield', '#/profile/town:unknownfield',
                 '#/profile/country:invalidvalue', '#/profile/id:unknownfield'],
             $this->get_errors([
