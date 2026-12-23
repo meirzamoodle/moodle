@@ -26,5 +26,9 @@
   "local/mds/Card": {
     "eject": "prohibited",
     "wrap": "prohibited"
+  },
+  "SubscribeButton": {
+    "eject": "risky",
+    "wrap": "risky"
   }
 }
